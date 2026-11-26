@@ -6,6 +6,12 @@ export type ActivityMetadata = {
   "version": string;
   "apiVersion": number;
   "minExtensionVersion"?: string;
+  "recommendedExtensionVersion"?: string;
+  "optionalFeatures"?: Array<{
+  "name": string;
+  "description"?: string;
+  "minExtensionVersion": string;
+}>;
   "author"?: {
   "name": string;
   "url"?: string;
@@ -60,6 +66,11 @@ export type ActivityMetadata = {
   "artist"?: string;
   "track"?: string;
 };
+  "hiddenOptions"?: Array<"showPaused" | "statusDisplay" | "showArtwork" | "showTimestamps" | "showButtons">;
+  "alternativeDisplay"?: {
+  "label"?: string;
+  "description"?: string;
+};
 };
   "repository"?: string;
   "homepage"?: string;
@@ -67,6 +78,7 @@ export type ActivityMetadata = {
   "presence"?: {
   "navigationGraceMs"?: number;
   "kind"?: "music" | "video" | "streaming" | "generic";
+  "logo"?: string;
 };
   "siteAccess"?: "user-configured";
 };
@@ -101,6 +113,26 @@ export type ActivityReport = {
   "statusDisplay"?: "name" | "details" | "state";
   "statusDisplayOverride"?: "name" | "details" | "state";
   "hideState"?: boolean;
+  "statusFields"?: {
+  "app"?: "name" | "details" | "state";
+  "artist"?: "name" | "details" | "state";
+  "track"?: "name" | "details" | "state";
+};
+};
+  "alternativeDisplay"?: {
+  "name"?: string;
+  "details"?: string;
+  "detailsUrl"?: string;
+  "state"?: string;
+  "stateUrl"?: string;
+  "statusDisplayOverride"?: "name" | "details" | "state";
+  "hideState"?: boolean;
+  "statusFields"?: {
+  "app"?: "name" | "details" | "state";
+  "artist"?: "name" | "details" | "state";
+  "track"?: "name" | "details" | "state";
+};
+  "largeText"?: string;
 };
   "artwork"?: {
   "large"?: string;

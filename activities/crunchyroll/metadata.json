@@ -1,9 +1,10 @@
 {
   "id": "crunchyroll",
   "name": "Crunchyroll",
-  "description": "Show the anime episode or movie playing on Crunchyroll.",
-  "version": "1.0.9",
+  "description": "Show the anime episode or movie playing on Crunchyroll, with its season part and episode, optional series posters, and browsing. Alternative display names the series as your activity.",
+  "version": "1.1.1",
   "apiVersion": 1,
+  "minExtensionVersion": "2.2.0",
   "author": {
     "name": "ChudPresence"
   },
@@ -20,13 +21,18 @@
   "entry": "activity.js",
   "icon": "icon.png",
   "presence": {
-    "kind": "video"
+    "kind": "video",
+    "navigationGraceMs": 4000,
+    "logo":"https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/crunchyroll/icon.png"
   },
   "settingsUi": {
     "statusLabels": {
       "app": "Crunchyroll",
       "artist": "Series",
       "track": "Episode"
+    },
+    "alternativeDisplay": {
+      "description": "Watching the series, then the episode and its season"
     }
   },
   "settings": [
@@ -40,11 +46,7 @@
         { "label": "Series then episode", "value": "series" }
       ]
     },
-    {
-      "id": "showArtwork",
-      "type": "boolean",
-      "label": "Show artwork",
-      "default": true
-    }
+    { "id": "seriesPosters", "type": "boolean", "label": "Show series posters instead of episode images", "default": false },
+    { "id": "showBrowsing", "type": "boolean", "label": "Show while browsing Crunchyroll", "default": true }
   ]
 }

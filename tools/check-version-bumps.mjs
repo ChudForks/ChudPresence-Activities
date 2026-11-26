@@ -50,7 +50,7 @@ async function main() {
   const base = git('merge-base', baseRef, 'HEAD');
   const changed = git('diff', '--name-only', `${base}..HEAD`, '--', 'activities')
     .split(/\r?\n/)
-    .filter((path) => /^activities\/[^/]+\/(?:activity\.js|metadata\.json|icon\.png)$/.test(path));
+    .filter((path) => /^activities\/[^/]+\/(?:activity\.js|metadata\.json|icon\.png|banner\.(?:png|jpg|webp))$/.test(path));
   const activityIds = new Set(changed.map((path) => path.split('/')[1]));
   const failures = [];
 

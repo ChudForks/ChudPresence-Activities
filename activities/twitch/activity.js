@@ -1,11 +1,15 @@
 const TWITCH_ORIGIN = 'https://www.twitch.tv';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/twitch/icon.png';
 const RESERVED_ROUTES = new Set([
-  'clip', 'clips', 'directory', 'downloads', 'following', 'jobs', 'login',
-  'moderator', 'p', 'search', 'settings', 'store', 'subscriptions', 'videos',
+  'activate', 'bits', 'broadcast', 'clip', 'clips', 'directory', 'downloads', 'drops',
+  'embed', 'event', 'following', 'friends', 'inventory', 'jobs', 'login', 'messages',
+  'moderator', 'p', 'payments', 'popout', 'prime', 'search', 'settings', 'signup',
+  'store', 'subs', 'subscriptions', 'team', 'turbo', 'u', 'videos', 'wallet',
 ]);
 
 let lastSerialized = null;
 let lastSentAt = 0;
+let activitySettings = { showBrowsing: true };
 
 function textOf(element) {
   return (element?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -165,9 +169,62 @@ function collect() {
   };
 }
 
+// Letters and digits only, so a page's name and its address compare alike.
+function comparable(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function browsingReport(details, url, button = 'Visit Twitch') {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: 'Twitch' },
+    buttons: [{ label: button, url }],
+  };
+}
+
+// Browsing shares the section, a category, or the channel being viewed. Twitch keeps the
+// last page's title for a moment after the address changes, and a search page's title is
+// the search text, so a title is used only when it names the page's own address.
+function browsing() {
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') return browsingReport('Browsing Twitch', `${TWITCH_ORIGIN}/`);
+  if (/^\/search$/i.test(path)) return browsingReport('Searching Twitch', `${TWITCH_ORIGIN}/`);
+  if (/^\/directory\/following(?:\/|$)/i.test(path)) {
+    return browsingReport('Browsing followed channels', `${TWITCH_ORIGIN}/directory/following`);
+  }
+  const category = path.match(/^\/directory\/(category|game)\/([^/]+)/i);
+  if (category) {
+    let slug = '';
+    try { slug = decodeURIComponent(category[2]); } catch { return null; }
+    const title = cleanPageTitle(document.title);
+    const url = httpsUrl(`${TWITCH_ORIGIN}/directory/${category[1].toLowerCase()}/${encodeURIComponent(slug)}`);
+    if (!url) return null;
+    const named = title && comparable(title) === comparable(slug);
+    return browsingReport(named ? `Browsing ${title}`.slice(0, 256) : 'Browsing categories', url);
+  }
+  if (/^\/directory(?:\/|$)/i.test(path)) return browsingReport('Browsing categories', `${TWITCH_ORIGIN}/directory`);
+  const channel = channelName();
+  if (!/^\w{1,25}$/.test(channel)) return null;
+  // A display name is the login in its own letter case; streamer_ is not streamer.
+  const title = cleanPageTitle(document.title);
+  const name = title.toLowerCase() === channel.toLowerCase() ? title : channel;
+  return browsingReport(`Viewing ${name}`.slice(0, 256),
+    `${TWITCH_ORIGIN}/${encodeURIComponent(channel.toLowerCase())}`, 'View channel');
+}
+
+function currentReport() {
+  const report = collect();
+  if (report || activitySettings.showBrowsing === false) return report;
+  return browsing();
+}
+
 function tick() {
   if (ChudPresence.lifecycle.signal.aborted) return;
-  const report = collect();
+  const report = currentReport();
   const serialized = report ? JSON.stringify(report) : '';
   const now = Date.now();
   if (serialized === lastSerialized && now - lastSentAt < 8000) return;
@@ -194,6 +251,16 @@ ChudPresence.navigation.onChange(() => {
 });
 ChudPresence.media.onChange(tick);
 ChudPresence.dom.observe('video', tick);
+ChudPresence.settings.onChange(({ settings }) => {
+  activitySettings = { ...activitySettings, ...settings };
+  lastSerialized = null;
+  lastSentAt = 0;
+  tick();
+});
+ChudPresence.settings.getAll().then((settings) => {
+  activitySettings = { ...activitySettings, ...settings };
+  tick();
+}).catch(() => {});
 document.addEventListener('play', tick, true);
 document.addEventListener('pause', tick, true);
 document.addEventListener('loadedmetadata', tick, true);

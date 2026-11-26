@@ -1,11 +1,27 @@
 (() => {
   const CHANNEL = 'chudpresence:anikoto:v1';
   const MAX_TIME = 31_536_000;
-  const LOGO_URL = 'https://anikototv.to/AnikotoTheme/assets/images/favicon.png';
+  const PRIMARY_ORIGIN = 'https://anikototv.bz';
+  const LOGO_PATH = '/AnikotoTheme/assets/images/favicon.png';
+  const SERVICE_HOSTS = new Set([
+    'anikototv.bz',
+    'www.anikototv.bz',
+    'anikototv.se',
+    'www.anikototv.se',
+    'anikoto.me',
+    'www.anikoto.me',
+    'anikoto.net',
+    'www.anikoto.net',
+  ]);
   let stopped = false;
 
   function serviceHost(host) {
-    return host === 'anikototv.to' || host === 'www.anikototv.to';
+    return SERVICE_HOSTS.has(String(host || '').toLowerCase());
+  }
+
+  function serviceOrigin(value = location.href) {
+    const url = https(value);
+    return url && serviceHost(url.hostname) ? url.origin : PRIMARY_ORIGIN;
   }
 
   function playerUrl(url) {
@@ -83,7 +99,7 @@
   const topUrl = https(location.href);
   if (!topUrl || !serviceHost(topUrl.hostname)) return;
 
-  let settings = { displayOrder: 'series', showArtwork: true };
+  let settings = { displayOrder: 'series', showBrowsing: true };
   let binding = null;
   let lastSerialized = null;
   let lastSentAt = -Infinity;
@@ -181,28 +197,30 @@
       media: info.movie ? { title: info.title } : {
         title: episodeTitle, series: info.title, ...(info.episode !== null ? { episode: info.episode } : {}),
       },
-      display: info.movie ? { details: info.title, state: '' } : {
+      // A movie's second line falls back to Anikoto, so the artist choice shows the movie instead.
+      display: info.movie ? { details: info.title, state: '', statusFields: { artist: 'details' } } : {
         details: seriesFirst ? info.title : episodeTitle,
         state: seriesFirst ? episodeTitle : info.title,
       },
       playback: { state: playback.state, position: playback.position, duration: playback.duration, rate: playback.rate, live: false },
-      artwork: settings.showArtwork ? {
+      artwork: {
         ...(info.artwork ? { large: info.artwork } : {}),
         largeText: info.movie ? info.title : text(`${info.title} • ${episodeTitle}`),
         ...(playback.state === 'paused' ? {
           small: 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/presence-assets/pause.png',
           smallText: 'Paused',
         } : {}),
-      } : {},
+      },
       buttons: [
         { label: info.movie ? 'Watch movie' : 'Watch on Anikoto', url: info.key },
-        { label: 'Open Anikoto', url: 'https://anikototv.to/' },
+        { label: 'Open Anikoto', url: `${serviceOrigin(info.key)}/` },
       ],
       visibility: playback.ad ? 'ad' : 'normal',
     };
   }
 
   function browsing() {
+    if (settings.showBrowsing === false) return null;
     const url = https(location.href);
     if (!url || !serviceHost(url.hostname)) return null;
     return {
@@ -211,8 +229,8 @@
       media: { title: 'Browsing Anikoto' },
       display: { details: 'Browsing Anikoto', state: '', statusDisplayOverride: 'name', hideState: true },
       playback: { state: 'playing', position: 0, duration: 0, rate: 1, live: false },
-      artwork: settings.showArtwork ? { large: LOGO_URL, largeText: 'Anikoto' } : {},
-      buttons: [{ label: 'Open Anikoto', url: 'https://anikototv.to/' }],
+      artwork: { large: `${url.origin}${LOGO_PATH}`, largeText: 'Anikoto' },
+      buttons: [{ label: 'Open Anikoto', url: `${url.origin}/` }],
       visibility: 'normal',
     };
   }
@@ -262,6 +280,7 @@
   ChudPresence.lifecycle.interval(tick, 2000);
   ChudPresence.settings.onChange(({ settings: next }) => {
     settings = { ...settings, ...next };
+    lastSerialized = null;
     tick();
   });
   ChudPresence.settings.getAll().then(next => { settings = { ...settings, ...next }; tick(); }).catch(() => {});

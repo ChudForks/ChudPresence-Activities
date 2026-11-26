@@ -26,7 +26,17 @@ let probeTimerPending = false;
 let reportTimerPending = false;
 let lastProbeAt = -Infinity;
 let generation = 0;
-let activitySettings = { showAlbum: true, showArtwork: true, displayMode: 'artist' };
+let activitySettings = { showAlbum: true, displayMode: 'artist', showBrowsing: true };
+const SITE = 'https://music.youtube.com';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/youtube-music/icon.png';
+// Browsing shares only the section. Search text, artist, album, and playlist names stay private.
+const SECTIONS = [
+  [/^\/$/, 'Browsing YouTube Music', '/'],
+  [/^\/(?:explore|charts|new_releases(?:\/[\w-]+)?|moods_and_genres(?:\/[\w-]+)?)$/, 'Browsing Explore', '/explore'],
+  [/^\/library(?:\/[\w-]+)?$/, 'Browsing the library', '/library'],
+  [/^\/search$/, 'Searching YouTube Music', '/'],
+  [/^\/(?:(?:browse|channel)\/[\w-]+|playlist)$/, 'Browsing YouTube Music', '/'],
+];
 // Expanding the player can briefly remove its title or pause the media element.
 const TRANSIENT_STATE_MS = 1250;
 const METADATA_COALESCE_MS = 500;
@@ -409,10 +419,10 @@ function collectMetadata() {
     display: { details: title, state: displayArtist || '' },
     playback: { state: playing ? 'playing' : 'paused', position: 0, duration: 0, live: false,
       rate: Number.isFinite(video?.playbackRate) ? video.playbackRate : 1 },
-    artwork: activitySettings.showArtwork ? {
+    artwork: {
       ...(artwork ? { large: artwork } : {}), ...(album ? { largeText: album } : {}),
       ...(!playing && artwork ? { small: PAUSE_ARTWORK_URL, smallText: 'Paused' } : {}),
-    } : {},
+    },
     buttons: searchUrl ? [{ label: 'Search artist', url: searchUrl }] : [],
   };
   if (JSON.stringify(report) === lastSerialized) return null;
@@ -431,7 +441,7 @@ function keepPresentation(media, reason, context) {
     mediaPosition: media.position, mediaDuration: media.duration });
   const artist = activitySettings.displayMode === 'album' && activitySettings.showAlbum
     ? report.media.album || report.media.artist : report.media.artist;
-  const artwork = activitySettings.showArtwork ? { ...report.artwork } : {};
+  const artwork = { ...report.artwork };
   delete artwork.small;
   delete artwork.smallText;
   if (!media.playing && artwork.large) Object.assign(artwork, { small: PAUSE_ARTWORK_URL, smallText: 'Paused' });
@@ -544,12 +554,12 @@ function collect(page) {
       live: false,
       rate: mediaTiming.rate,
     },
-    artwork: activitySettings.showArtwork ? {
+    artwork: {
       ...(artwork ? { large: artwork } : {}),
       ...(artwork && (album ? albumUrl : artistUrl) ? { largeUrl: album ? albumUrl : artistUrl } : {}),
       ...(album ? { largeText: album } : {}),
       ...(!playing && artwork ? { small: PAUSE_ARTWORK_URL, smallText: 'Paused' } : {}),
-    } : {},
+    },
     buttons,
   };
   confirmedReport = report;
@@ -558,6 +568,25 @@ function collect(page) {
   confirmedMediaPosition = mediaTiming.position;
   retainedClock = null;
   return report;
+}
+
+function browsingReport(details, url) {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: 'YouTube Music' },
+    buttons: [{ label: 'Visit YouTube Music', url }],
+  };
+}
+
+function browsing() {
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  for (const [pattern, details, link] of SECTIONS) {
+    if (pattern.test(path)) return browsingReport(details, `${SITE}${link}`);
+  }
+  return null;
 }
 
 function send(report) {
@@ -588,7 +617,9 @@ function send(report) {
     }
     return;
   }
-  const serialized = report ? JSON.stringify(report) : '';
+  // With no song, after any brief gap above, show browsing in place of a clear. An ad clears.
+  const shown = report || (activitySettings.showBrowsing === false || isAd() ? null : browsing());
+  const serialized = shown ? JSON.stringify(shown) : '';
   const identity = report?.display.detailsUrl || (report ? metadataIdentity(report.media) : '');
   if (serialized === lastSerialized && now - lastSentAt < 8000) return;
   if (report && identity === lastTrackIdentity && nextState === lastPlaybackState && now - lastSentAt < 1000) {
@@ -603,7 +634,7 @@ function send(report) {
   lastSentAt = now;
   lastPlaybackState = nextState;
   lastTrackIdentity = identity;
-  if (report) ChudPresence.report(report);
+  if (shown) ChudPresence.report(shown);
   else ChudPresence.clear();
 }
 

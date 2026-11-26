@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, context } from 'esbuild';
-import { validateMetadata } from './build-catalog.mjs';
+import { readBanner, validateMetadata } from './build-catalog.mjs';
 import {
   MAX_ACTIVITY_ICON_BYTES,
   MAX_ACTIVITY_SOURCE_BYTES,
@@ -58,6 +58,7 @@ async function validatePackage(id, { checkSyntax = true } = {}) {
       throw new Error(`${id}: icon.png must be a valid PNG up to ${Math.round(MAX_ACTIVITY_ICON_BYTES / 1024)} KB.`);
     }
   }
+  await readBanner(directory, id);
   return { directory, metadata, sourcePath };
 }
 

@@ -1,9 +1,10 @@
 {
   "id": "youtube-music",
   "name": "YouTube Music",
-  "description": "Show the song, artist, and playback progress from YouTube Music.",
-  "version": "1.0.18",
+  "description": "Show the song, artist, and playback progress from YouTube Music, plus browsing.",
+  "version": "1.1.0",
   "apiVersion": 1,
+  "minExtensionVersion": "2.2.0",
   "author": {
     "name": "ChudPresence"
   },
@@ -18,7 +19,8 @@
   "entry": "activity.js",
   "icon": "icon.png",
   "presence": {
-    "kind": "music"
+    "kind": "music",
+    "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/youtube-music/icon.png"
   },
   "settingsUi": {
     "statusLabels": {
@@ -44,11 +46,6 @@
       "label": "Use album when selected",
       "default": true
     },
-    {
-      "id": "showArtwork",
-      "type": "boolean",
-      "label": "Show artwork",
-      "default": true
-    }
+    { "id": "showBrowsing", "type": "boolean", "label": "Show while browsing YouTube Music", "default": true }
   ]
 }

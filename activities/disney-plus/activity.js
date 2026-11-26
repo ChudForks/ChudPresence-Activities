@@ -1,7 +1,20 @@
-let activitySettings = { showArtwork: true };
+const SITE = 'https://www.disneyplus.com';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/disney-plus/icon.png';
+// Paths without their language prefix. Account, profile, sign-in and plan pages clear.
+const SECTIONS = [
+  [/^\/(?:home)?$/, 'Browsing Disney+', '/home'],
+  [/^\/search$/, 'Searching Disney+', '/home'],
+  [/^\/watchlist$/, 'Browsing the watchlist', '/watchlist'],
+  [/^\/originals$/, 'Browsing Originals', '/originals'],
+  [/^\/movies$/, 'Browsing movies', '/movies'],
+  [/^\/series$/, 'Browsing series', '/series'],
+  [/^\/(?:browse|brand|movies|series|collection)\/[^/]+(?:\/[^/]+)?$/, 'Browsing Disney+', '/home'],
+];
+
 let lastSerialized = null;
 let lastSentAt = 0;
 let generation = 0;
+let activitySettings = { showBrowsing: true };
 let pendingRead = null;
 let scheduled = false;
 let stopped = false;
@@ -152,7 +165,8 @@ function collect(native) {
       ...(isEpisode && season ? { season: Math.floor(season) } : {}),
       ...(isEpisode && episode ? { episode: Math.floor(episode) } : {}),
     },
-    ...(isEpisode ? { display: { details: title, state: series || episodeInfo } } : {}),
+    // A movie's second line falls back to Disney+, so the Series choice shows the movie instead.
+    display: isEpisode ? { details: title, state: series || episodeInfo } : { statusFields: { artist: 'details' } },
     playback: {
       state: paused ? 'paused' : 'playing',
       position: duration ? Math.min(position, duration) : position,
@@ -160,10 +174,10 @@ function collect(native) {
       live: false,
       rate: typeof rate === 'number' && Number.isFinite(rate) && rate >= 0 && rate <= 16 ? rate : 1,
     },
-    artwork: activitySettings.showArtwork ? {
+    artwork: {
       ...(artwork ? { large: artwork } : {}),
       largeText: (isEpisode ? [episodeInfo, title].filter(Boolean).join(' • ') : title).slice(0, 256),
-    } : {},
+    },
     buttons: [
       { label: 'Watch on Disney+', url: currentUrl },
       { label: 'Open Disney+', url: 'https://www.disneyplus.com/' },
@@ -172,9 +186,30 @@ function collect(native) {
   };
 }
 
+function browsingReport(details, url) {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: 'Disney+' },
+    buttons: [{ label: 'Visit Disney+', url }],
+  };
+}
+
+// Browsing shares only the section. Title pages are not named, since their tab titles vary.
+function browsing() {
+  if (activitySettings.showBrowsing === false || !/^(?:www\.)?disneyplus\.com$/i.test(location.hostname)) return null;
+  const path = location.pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/|$)/i, '').replace(/\/+$/, '') || '/';
+  for (const [pattern, details, link] of SECTIONS) {
+    if (pattern.test(path)) return browsingReport(details, `${SITE}${link}`);
+  }
+  return null;
+}
+
 function publish(report) {
   if (stopped || ChudPresence.lifecycle.signal.aborted) return;
-  if (report) {
+  if (report && report.kind !== 'generic') {
     const identity = JSON.stringify([report.kind, report.media]);
     // SPA routes can change before the player replaces its previous metadata.
     if (identity === previousRouteIdentity) report = null;
@@ -198,7 +233,7 @@ function publish(report) {
 
 function tick() {
   if (stopped || ChudPresence.lifecycle.signal.aborted) return;
-  if (!watchUrl()) { publish(null); return; }
+  if (!watchUrl()) { publish(browsing()); return; }
   if (!ChudPresence.runtime.has('pageExecute')) { publish(collect(null)); return; }
   if (pendingRead) return;
   const token = {};
@@ -228,8 +263,9 @@ ChudPresence.navigation.onChange(() => {
   pendingRead = null;
   lastSerialized = null;
   lastSentAt = 0;
-  publish(null);
-  // A new route must supply fresh player metadata before it can report.
+  // A new watch route must supply fresh player metadata before it can report.
+  // A browsing page replaces what was showing without clearing first.
+  if (nextRoute) publish(null);
   tick();
 });
 ChudPresence.media.onChange(tick);
@@ -239,7 +275,6 @@ ChudPresence.settings.onChange(({ settings }) => {
   tick();
 });
 ChudPresence.settings.getAll().then((settings) => {
-  if (stopped) return;
   activitySettings = { ...activitySettings, ...settings };
   tick();
 }).catch(() => {});

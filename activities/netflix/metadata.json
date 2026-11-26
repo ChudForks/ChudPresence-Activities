@@ -1,0 +1,67 @@
+{
+  "id": "netflix",
+  "name": "Netflix",
+  "description": "Show Netflix episodes with their preview images, season and episode numbers, and movies with their posters and release years, plus playback progress, title pages and catalog browsing.",
+  "version": "2.4.0",
+  "apiVersion": 1,
+  "minExtensionVersion": "2.2.0",
+  "author": {
+    "name": "ChudPresence"
+  },
+  "category": "video",
+  "defaultMediaKind": "video",
+  "aliases": [
+    "Netflix TV",
+    "Netflix Movies"
+  ],
+  "tags": [
+    "movies",
+    "tv",
+    "streaming"
+  ],
+  "serviceUrl": "https://www.netflix.com/",
+  "matches": [
+    "https://www.netflix.com/*",
+    "https://netflix.com/*"
+  ],
+  "excludeMatches": [
+    "https://www.netflix.com/account*",
+    "https://www.netflix.com/YourAccount*",
+    "https://www.netflix.com/login*",
+    "https://www.netflix.com/LoginHelp*",
+    "https://www.netflix.com/signup*",
+    "https://www.netflix.com/signout*",
+    "https://www.netflix.com/logout*",
+    "https://www.netflix.com/password*",
+    "https://www.netflix.com/ManageProfiles*",
+    "https://www.netflix.com/profiles/*",
+    "https://www.netflix.com/settings/*",
+    "https://www.netflix.com/billing*",
+    "https://www.netflix.com/simplemember/*",
+    "https://netflix.com/account*",
+    "https://netflix.com/login*",
+    "https://netflix.com/signup*"
+  ],
+  "entry": "activity.js",
+  "icon": "icon.png",
+  "presence": {
+    "kind": "video",
+    "navigationGraceMs": 4000,
+    "logo": "https://assets.nflxext.com/en_us/layout/ecweb/netflix-app-icon_152.jpg"
+  },
+  "settingsUi": {
+    "statusLabels": {
+      "app": "Netflix",
+      "artist": "Series",
+      "track": "Episode"
+    },
+    "alternativeDisplay": {
+      "description": "Watching the series, then the episode and its synopsis; movies show their title and year"
+    }
+  },
+  "settings": [
+    { "id": "seriesPosters", "type": "boolean", "label": "Show series posters instead of episode images", "default": false },
+    { "id": "uploadLongPosters", "type": "boolean", "label": "Upload posters too long for Discord to Litterbox (public 24-hour link)", "default": false },
+    { "id": "showBrowsing", "type": "boolean", "label": "Show while browsing Netflix", "default": true }
+  ]
+}

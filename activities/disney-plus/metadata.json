@@ -1,9 +1,10 @@
 {
   "id": "disney-plus",
   "name": "Disney+",
-  "description": "Show the movie or episode playing on Disney+.",
-  "version": "1.0.0",
+  "description": "Show the movie or episode playing on Disney+, plus browsing.",
+  "version": "1.1.0",
   "apiVersion": 1,
+  "minExtensionVersion": "2.2.0",
   "author": { "name": "ChudPresence" },
   "category": "video",
   "defaultMediaKind": "episode",
@@ -13,11 +14,11 @@
   "matches": ["https://www.disneyplus.com/*", "https://disneyplus.com/*"],
   "entry": "activity.js",
   "icon": "icon.png",
-  "presence": { "kind": "video" },
+  "presence": { "kind": "video", "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/disney-plus/icon.png" },
   "settingsUi": {
     "statusLabels": { "app": "Disney+", "artist": "Series", "track": "Episode" }
   },
   "settings": [
-    { "id": "showArtwork", "type": "boolean", "label": "Show artwork", "default": true }
+    { "id": "showBrowsing", "type": "boolean", "label": "Show while browsing Disney+", "default": true }
   ]
 }

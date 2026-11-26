@@ -1,6 +1,7 @@
 # Anikoto
 
-Activity API V1 package for `anikototv.to`. It shows the current anime episode
+Activity API V1 package for Anikoto (`anikototv.bz` primary, plus backup domains
+`anikototv.se`, `anikoto.me`, and `anikoto.net`). It shows the current anime episode
 or movie, poster, play/pause state, seeking, playback speed, and progress.
 Display order and artwork are configurable in the Activity settings.
 When there is no current video, it shows **Browsing Anikoto** while the page
@@ -15,7 +16,8 @@ controls the browsing logo.
 Load `metadata.json`, `activity.js`, and `icon.png` together through
 **Activity Library → Developer → Load local Activity**. Approve the declared
 Anikoto and MegaPlay website access. Version **1.0.4** requires Activity Lab
-**2.0.5** for per-report foreground eligibility. Browsing reports keep valid
+**2.0.5** for per-report foreground eligibility, and version **1.0.7** requires
+**2.2.0**, which reads the Anikoto logo it names for Discord. Browsing reports keep valid
 page data while blurred/hidden; the core requires the selected tab in the focused
 browser window, allowing toolbar popups without retaining presence in other apps.
 Playback reports preserve their existing background behavior. Reload/update the extension,
@@ -51,10 +53,10 @@ hosts are outside the declared playback scope; an active Anikoto page can still
 show its browsing presence.
 
 `icon.png` is the service's own PNG favicon from
-`https://anikototv.to/AnikotoTheme/assets/images/favicon.png`. Poster artwork
+`https://anikototv.bz/AnikotoTheme/assets/images/favicon.png`. Poster artwork
 comes from the current watch page. Paused playback uses the catalog's shared
 pause badge.
-Browsing also uses that public favicon URL as its Discord large image.
+Browsing also uses the active official domain's public favicon URL as its Discord large image.
 
 Package tests and the browser smoke helper are optional local files ignored by
 Git; they are absent from a fresh checkout. With those files present, run the

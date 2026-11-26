@@ -1,6 +1,6 @@
 # Jellyfin (V1)
 
-Requires ChudPresence 2.1.3 or newer. Install the Activity, open Jellyfin Web,
+Requires ChudPresence 2.2.0 or newer. Install the Activity, open Jellyfin Web,
 and choose **Enable Jellyfin on this site** in its popup service settings.
 Alternatively, add the server base URL in Activity Library. A reverse-proxy
 prefix is supported, for example `https://media.example.com/jellyfin/`.

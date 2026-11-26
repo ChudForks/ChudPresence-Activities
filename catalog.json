@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-14T03:37:41.293Z",
+  "generatedAt": "2026-11-22T21:30:54.602Z",
   "activities": [
     {
       "id": "67movies",
       "name": "67Movies",
-      "description": "Show the movie or TV episode playing on 67Movies.",
-      "version": "1.0.4",
+      "description": "Show the movie or TV episode playing on 67Movies, or Browsing 67Movies on its home page.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -23,7 +24,8 @@
       ],
       "serviceUrl": "https://67movies.st/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/67movies/icon.png"
       },
       "defaultMediaKind": "episode",
       "network": [
@@ -45,6 +47,12 @@
               "value": "episode"
             }
           ]
+        },
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing 67Movies",
+          "default": true
         }
       ],
       "matches": [
@@ -53,8 +61,8 @@
       ],
       "entry": "activities/67movies/activity.js",
       "metadata": "activities/67movies/metadata.json",
-      "sha256": "2a2e4db3a3f714c465084b312b99c38faff1eb05d628cef1b9c7fea3e058391d",
-      "metadataSha256": "9daa939b8c24182e0c3a0f1d1e6e9a2fdd634502005113fe3df8f0867b493282",
+      "sha256": "613610a136415d2cf3092bc577e1e9411cdc1ca79f2306d3d74f62eafa9ae35b",
+      "metadataSha256": "7f0757507c82b05ce368b650454cff7fff282a2db26ce91a54508ff99ba4a6f9",
       "icon": "activities/67movies/icon.png",
       "iconSha256": "ecdea16b3d518e9c25b55641932fbf6b11ae2502e9abf2adf448aa0aeeb8f5fa"
     },
@@ -62,26 +70,30 @@
       "id": "anikoto",
       "name": "Anikoto",
       "description": "Show anime playback on Anikoto, or Browsing Anikoto while actively using the site without a current video.",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "apiVersion": 1,
-      "minExtensionVersion": "2.0.5",
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
       },
       "aliases": [
         "Anikoto TV",
-        "anikototv.to"
+        "anikototv.bz",
+        "anikototv.se",
+        "anikoto.me",
+        "anikoto.net"
       ],
       "tags": [
         "anime",
         "video",
         "streaming"
       ],
-      "serviceUrl": "https://anikototv.to/",
+      "serviceUrl": "https://anikototv.bz/",
       "presence": {
         "kind": "video",
-        "navigationGraceMs": 4000
+        "navigationGraceMs": 4000,
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/anikoto/icon.png"
       },
       "defaultMediaKind": "episode",
       "frames": "all",
@@ -103,9 +115,9 @@
           ]
         },
         {
-          "id": "showArtwork",
+          "id": "showBrowsing",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show while browsing Anikoto",
           "default": true
         }
       ],
@@ -117,24 +129,31 @@
         }
       },
       "matches": [
-        "https://anikototv.to/*",
-        "https://www.anikototv.to/*",
+        "https://anikototv.bz/*",
+        "https://www.anikototv.bz/*",
+        "https://anikototv.se/*",
+        "https://www.anikototv.se/*",
+        "https://anikoto.me/*",
+        "https://www.anikoto.me/*",
+        "https://anikoto.net/*",
+        "https://www.anikoto.net/*",
         "https://megaplay.buzz/stream/*",
         "https://megaplay.buzz/videojs/stream/*"
       ],
       "entry": "activities/anikoto/activity.js",
       "metadata": "activities/anikoto/metadata.json",
-      "sha256": "4800a0554676df56852ee77d9de79355da5b145f25c70a65834fda99748aac0b",
-      "metadataSha256": "2430b29f19d95076e99e901ec5e4001e46c4d38b6ca662a0810e29962993fca9",
+      "sha256": "9f98aa7f2c90c69e844d58c41927fdc276690fb0e48614e75218b70794115c13",
+      "metadataSha256": "d6721e34852754af1cd685c627d7a1a8e573a5269ceaecb54a0ec00d883ac811",
       "icon": "activities/anikoto/icon.png",
       "iconSha256": "1cec66bfd0e8a2a3a113b8d875875675e26ad396f5f9286a154e88c1b8d323e1"
     },
     {
       "id": "crunchyroll",
       "name": "Crunchyroll",
-      "description": "Show the anime episode or movie playing on Crunchyroll.",
-      "version": "1.0.9",
+      "description": "Show the anime episode or movie playing on Crunchyroll, with its season part and episode, optional series posters, and browsing. Alternative display names the series as your activity.",
+      "version": "1.1.1",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -150,7 +169,9 @@
       ],
       "serviceUrl": "https://www.crunchyroll.com/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "navigationGraceMs": 4000,
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/crunchyroll/icon.png"
       },
       "defaultMediaKind": "episode",
       "settings": [
@@ -171,9 +192,15 @@
           ]
         },
         {
-          "id": "showArtwork",
+          "id": "seriesPosters",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show series posters instead of episode images",
+          "default": false
+        },
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing Crunchyroll",
           "default": true
         }
       ],
@@ -182,6 +209,9 @@
           "app": "Crunchyroll",
           "artist": "Series",
           "track": "Episode"
+        },
+        "alternativeDisplay": {
+          "description": "Watching the series, then the episode and its season"
         }
       },
       "matches": [
@@ -191,17 +221,18 @@
       ],
       "entry": "activities/crunchyroll/activity.js",
       "metadata": "activities/crunchyroll/metadata.json",
-      "sha256": "ced9764328e44d67cfc2c3fe3abcf739decabc5f5a880be51a8aa150def41af2",
-      "metadataSha256": "39ba5f1ab3a8b4d84c74b28179b1175d13a5d1b607e2d0c738d273f9eb16f193",
+      "sha256": "036280da46e1113093561264945ea826e51905f10e959c9b3273822bbc8ee387",
+      "metadataSha256": "411c58f7f871cfd9e49ddb4b1565e86abf6dc7139d157f96b8e535f7eae83367",
       "icon": "activities/crunchyroll/icon.png",
       "iconSha256": "c82119ef8bdc7d60867e69d38291efb58737a5a4248154e6d14fb6ab4a19761f"
     },
     {
       "id": "disney-plus",
       "name": "Disney+",
-      "description": "Show the movie or episode playing on Disney+.",
-      "version": "1.0.0",
+      "description": "Show the movie or episode playing on Disney+, plus browsing.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -218,14 +249,15 @@
       ],
       "serviceUrl": "https://www.disneyplus.com/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/disney-plus/icon.png"
       },
       "defaultMediaKind": "episode",
       "settings": [
         {
-          "id": "showArtwork",
+          "id": "showBrowsing",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show while browsing Disney+",
           "default": true
         }
       ],
@@ -242,17 +274,18 @@
       ],
       "entry": "activities/disney-plus/activity.js",
       "metadata": "activities/disney-plus/metadata.json",
-      "sha256": "263efa58dd06c7ad8bcd3e705cc553a92e7395af80462ae2c0562711500e96e3",
-      "metadataSha256": "2b07ddee614bd854e1f32e5bd2d08c6d1828f11a4b07d6d7affe01621a90f417",
+      "sha256": "86df67a261cba18cc224ed8672aaf69c0b62ff28e6f9a6b65014a36a9bd149ab",
+      "metadataSha256": "bc464d9c9fdce8df817529b5c2dcbd13620d390505f6d5f0ca6c60ceee34fb87",
       "icon": "activities/disney-plus/icon.png",
       "iconSha256": "b58d06685518f21a1c86868e832c7dfd0da3763f542a438b9a561cf50319630a"
     },
     {
       "id": "hulu",
       "name": "Hulu",
-      "description": "Show the movie or episode playing on Hulu.",
-      "version": "1.0.9",
+      "description": "Show the movie or episode playing on Hulu, plus browsing and the series or movie being viewed.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -267,7 +300,8 @@
       ],
       "serviceUrl": "https://www.hulu.com/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/hulu/icon.png"
       },
       "defaultMediaKind": "episode",
       "network": [
@@ -278,9 +312,9 @@
       ],
       "settings": [
         {
-          "id": "showArtwork",
+          "id": "showBrowsing",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show while browsing Hulu",
           "default": true
         }
       ],
@@ -292,13 +326,13 @@
         }
       },
       "matches": [
-        "https://www.hulu.com/watch/*",
-        "https://hulu.com/watch/*"
+        "https://www.hulu.com/*",
+        "https://hulu.com/*"
       ],
       "entry": "activities/hulu/activity.js",
       "metadata": "activities/hulu/metadata.json",
-      "sha256": "c4f6c86ab94970c7faf893ec4ca2c348dcf57586e05fd83203f3ba32016993f8",
-      "metadataSha256": "274b2ae7788c4d22ec437845fe7822d39ebbfe247b69bc8cc8b51715e7a99e35",
+      "sha256": "3cbabe13928e4f393f45e3aceb58cc8423ebe2a1214c4da77f1be3048d1ebf0d",
+      "metadataSha256": "1ed76b9a8188fe68db6b0e14979f8ddefe2a110e8010d8a6849bde733484ca3d",
       "icon": "activities/hulu/icon.png",
       "iconSha256": "cd9c10f39d9ec5b25112bb5f01631b44905c3cbde97f1a064347201584031cc2"
     },
@@ -306,9 +340,9 @@
       "id": "jellyfin",
       "name": "Jellyfin",
       "description": "Share movies, episodes, music, and live TV from the Jellyfin Web servers you add.",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "apiVersion": 1,
-      "minExtensionVersion": "2.1.3",
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -324,6 +358,9 @@
         "self-hosted"
       ],
       "serviceUrl": "https://jellyfin.org/",
+      "presence": {
+        "logo": "https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/web/icon-transparent.png"
+      },
       "defaultMediaKind": "video",
       "network": [
         "https://musicbrainz.org/ws/2/release/*",
@@ -404,17 +441,18 @@
       ],
       "entry": "activities/jellyfin/activity.js",
       "metadata": "activities/jellyfin/metadata.json",
-      "sha256": "e4921dbc79c6ac3e7b5d3144592877c8e01921a9b63f600f58e3f84ebfb517bd",
-      "metadataSha256": "7f4300d958e942986132517df52d613f3195a794f9e9693962bfe54c3911e992",
+      "sha256": "bfadf0285562d8a2a5966ca8584eb794eda1ea4626712e01a6a785bfab71ed0d",
+      "metadataSha256": "e35994540e2dd3d64d121e829775163e5a53325ce633eecaf56afe4bf2771ebe",
       "icon": "activities/jellyfin/icon.png",
       "iconSha256": "f3a12b9fdf5b5dfcf38d2b1cb2eebfb2c55b33d3db8a5776420feb4aeb230ffc"
     },
     {
       "id": "kick",
       "name": "Kick",
-      "description": "Show the live stream or video playing on Kick.",
-      "version": "1.0.2",
+      "description": "Show the live stream or video playing on Kick, plus browsing and the category or channel being viewed.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "streaming",
       "author": {
         "name": "ChudPresence"
@@ -429,9 +467,18 @@
       ],
       "serviceUrl": "https://kick.com/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/kick/icon.png"
       },
       "defaultMediaKind": "stream",
+      "settings": [
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing Kick",
+          "default": true
+        }
+      ],
       "settingsUi": {
         "statusLabels": {
           "app": "Kick",
@@ -445,17 +492,104 @@
       ],
       "entry": "activities/kick/activity.js",
       "metadata": "activities/kick/metadata.json",
-      "sha256": "8fdac6d0f340048407671b3f56183181d88d03186c53051b1c68103e49201f3f",
-      "metadataSha256": "258acfca913d4290ad7c3237045be99830b6bb17aa705d1bbdea727be20d5a85",
+      "sha256": "3012350f6ebdfdd07f33ed826bf5f1a913d231d81aac67175f51a761f2c31b00",
+      "metadataSha256": "a9fa588bdf7b3937db4ad68dd2294dd8ee09610f727c99677feb85d4f2f4b774",
       "icon": "activities/kick/icon.png",
       "iconSha256": "da4eab2da290778ef9f8af74256c257f04f29f1e458388e6ccdf882bbb8529ca"
     },
     {
+      "id": "netflix",
+      "name": "Netflix",
+      "description": "Show Netflix episodes with their preview images, season and episode numbers, and movies with their posters and release years, plus playback progress, title pages and catalog browsing.",
+      "version": "2.4.0",
+      "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
+      "category": "video",
+      "author": {
+        "name": "ChudPresence"
+      },
+      "aliases": [
+        "Netflix TV",
+        "Netflix Movies"
+      ],
+      "tags": [
+        "movies",
+        "tv",
+        "streaming"
+      ],
+      "excludeMatches": [
+        "https://www.netflix.com/account*",
+        "https://www.netflix.com/YourAccount*",
+        "https://www.netflix.com/login*",
+        "https://www.netflix.com/LoginHelp*",
+        "https://www.netflix.com/signup*",
+        "https://www.netflix.com/signout*",
+        "https://www.netflix.com/logout*",
+        "https://www.netflix.com/password*",
+        "https://www.netflix.com/ManageProfiles*",
+        "https://www.netflix.com/profiles/*",
+        "https://www.netflix.com/settings/*",
+        "https://www.netflix.com/billing*",
+        "https://www.netflix.com/simplemember/*",
+        "https://netflix.com/account*",
+        "https://netflix.com/login*",
+        "https://netflix.com/signup*"
+      ],
+      "serviceUrl": "https://www.netflix.com/",
+      "presence": {
+        "kind": "video",
+        "navigationGraceMs": 4000,
+        "logo": "https://assets.nflxext.com/en_us/layout/ecweb/netflix-app-icon_152.jpg"
+      },
+      "defaultMediaKind": "video",
+      "settings": [
+        {
+          "id": "seriesPosters",
+          "type": "boolean",
+          "label": "Show series posters instead of episode images",
+          "default": false
+        },
+        {
+          "id": "uploadLongPosters",
+          "type": "boolean",
+          "label": "Upload posters too long for Discord to Litterbox (public 24-hour link)",
+          "default": false
+        },
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing Netflix",
+          "default": true
+        }
+      ],
+      "settingsUi": {
+        "statusLabels": {
+          "app": "Netflix",
+          "artist": "Series",
+          "track": "Episode"
+        },
+        "alternativeDisplay": {
+          "description": "Watching the series, then the episode and its synopsis; movies show their title and year"
+        }
+      },
+      "matches": [
+        "https://www.netflix.com/*",
+        "https://netflix.com/*"
+      ],
+      "entry": "activities/netflix/activity.js",
+      "metadata": "activities/netflix/metadata.json",
+      "sha256": "c6bf818d806e093630bcb17e4d093fc4642e9943b7db7237af39cec9ae914d54",
+      "metadataSha256": "322de8c1be9e5e7790c67efe6b85ffb70208b94629230124feac3de5c3231620",
+      "icon": "activities/netflix/icon.png",
+      "iconSha256": "c853c50d931bd3b7a90970cafa17bec4c5fcf756bd2113b155b61e43ae5e82ba"
+    },
+    {
       "id": "soundcloud",
       "name": "SoundCloud",
-      "description": "Show the current SoundCloud song, artist, artwork, and playback progress.",
-      "version": "1.0.1",
+      "description": "Show the current SoundCloud song, artist, artwork, and playback progress, plus browsing and the profile being viewed.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "music",
       "author": {
         "name": "ChudPresence"
@@ -470,14 +604,15 @@
       ],
       "serviceUrl": "https://soundcloud.com/",
       "presence": {
-        "kind": "music"
+        "kind": "music",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/soundcloud/icon.png"
       },
       "defaultMediaKind": "song",
       "settings": [
         {
-          "id": "showArtwork",
+          "id": "showBrowsing",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show while browsing SoundCloud",
           "default": true
         }
       ],
@@ -494,17 +629,18 @@
       ],
       "entry": "activities/soundcloud/activity.js",
       "metadata": "activities/soundcloud/metadata.json",
-      "sha256": "1bc5ab480cfe724357f4d15177999ddca4632ef9cf1b0b863c770fdfaa0a9f26",
-      "metadataSha256": "453364aab6aa90543cb2de2a1a5affa042b3e9cd141e8a3c103cf38068853958",
+      "sha256": "657a920a9d531cdf0db6f6f97d355e6f4b77eae4793f6922db3af3e1cca09f49",
+      "metadataSha256": "d613d9761fc8dd01b88ea3928c8c4bd9a10e69486e29eca8e10accd1c8d191b6",
       "icon": "activities/soundcloud/icon.png",
       "iconSha256": "608fb5818e36946c66fe5173146d4ae81489a8bc3ec5cb8801093aa0123a3cd1"
     },
     {
       "id": "twitch",
       "name": "Twitch",
-      "description": "Show the live stream or recorded video playing on Twitch.",
-      "version": "1.0.2",
+      "description": "Show the live stream or recorded video playing on Twitch, plus browsing and the category or channel being viewed.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "streaming",
       "author": {
         "name": "ChudPresence"
@@ -519,9 +655,18 @@
       ],
       "serviceUrl": "https://www.twitch.tv/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/twitch/icon.png"
       },
       "defaultMediaKind": "stream",
+      "settings": [
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing Twitch",
+          "default": true
+        }
+      ],
       "settingsUi": {
         "statusLabels": {
           "app": "Twitch",
@@ -535,17 +680,18 @@
       ],
       "entry": "activities/twitch/activity.js",
       "metadata": "activities/twitch/metadata.json",
-      "sha256": "b647a0c7531853ace481ac592a34e0a8e9f45924bb7119a8831753508f348672",
-      "metadataSha256": "857ffdf255fb376bd4408b845c9f95320bffe7b948a9832364e29e925ef20399",
+      "sha256": "9c9720b3c0f0d3ef11dace0759d3bc6ff6549f3ef008bae2fc6f2b4459880d5e",
+      "metadataSha256": "8407694d1d4fa098cde5a961a2ac805c8c1862d7b3bc9465bbff8b155137303e",
       "icon": "activities/twitch/icon.png",
       "iconSha256": "1d44a9af3da79a72543fd48e5d8466c54409a6e15d5b97944619a4e37184bca6"
     },
     {
       "id": "youtube",
       "name": "YouTube",
-      "description": "Show YouTube videos, Shorts, and live streams as an Activity.",
-      "version": "1.0.6",
+      "description": "Show YouTube videos, Shorts, and live streams as an Activity, plus browsing and the channel being viewed.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "video",
       "author": {
         "name": "ChudPresence"
@@ -562,9 +708,18 @@
       ],
       "serviceUrl": "https://www.youtube.com/",
       "presence": {
-        "kind": "video"
+        "kind": "video",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/youtube/icon.png"
       },
       "defaultMediaKind": "video",
+      "settings": [
+        {
+          "id": "showBrowsing",
+          "type": "boolean",
+          "label": "Show while browsing YouTube",
+          "default": true
+        }
+      ],
       "settingsUi": {
         "statusLabels": {
           "app": "YouTube",
@@ -578,17 +733,20 @@
       ],
       "entry": "activities/youtube/activity.js",
       "metadata": "activities/youtube/metadata.json",
-      "sha256": "34d432864f80b0c7193804c21d6cc8028137a73e87f6a4fd2f87563dd5ba6b72",
-      "metadataSha256": "ed1d83dc0adeaee0ad2eb707634a12366860824e063da3bd9b144b5a9a36f3dd",
+      "sha256": "63736e547bc4f74f9f0550d3b62c1507f32bacb18cc833a9ed23a0feb9a933a4",
+      "metadataSha256": "a083e112f763f4ae522eb54152564fd24e83102b67314e96793afd020f57d4a1",
       "icon": "activities/youtube/icon.png",
-      "iconSha256": "fc098ac5d0282c91cb26cf25d63dcd598c515d41986a4afa13f6a6d1d7d73268"
+      "iconSha256": "fc098ac5d0282c91cb26cf25d63dcd598c515d41986a4afa13f6a6d1d7d73268",
+      "banner": "activities/youtube/banner.webp",
+      "bannerSha256": "6bb9d41c9238cbf807d4f11b28c6391299bfee9394906bf8501318dd6031da63"
     },
     {
       "id": "youtube-music",
       "name": "YouTube Music",
-      "description": "Show the song, artist, and playback progress from YouTube Music.",
-      "version": "1.0.18",
+      "description": "Show the song, artist, and playback progress from YouTube Music, plus browsing.",
+      "version": "1.1.0",
       "apiVersion": 1,
+      "minExtensionVersion": "2.2.0",
       "category": "music",
       "author": {
         "name": "ChudPresence"
@@ -603,7 +761,8 @@
       ],
       "serviceUrl": "https://music.youtube.com/",
       "presence": {
-        "kind": "music"
+        "kind": "music",
+        "logo": "https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/youtube-music/icon.png"
       },
       "defaultMediaKind": "song",
       "settings": [
@@ -630,9 +789,9 @@
           "default": true
         },
         {
-          "id": "showArtwork",
+          "id": "showBrowsing",
           "type": "boolean",
-          "label": "Show artwork",
+          "label": "Show while browsing YouTube Music",
           "default": true
         }
       ],
@@ -648,8 +807,8 @@
       ],
       "entry": "activities/youtube-music/activity.js",
       "metadata": "activities/youtube-music/metadata.json",
-      "sha256": "88fcd2915616665f0e54e31a962bbb275941bc287980ee009c79e398c8773380",
-      "metadataSha256": "57b1ba4ea6a04017927d1579d28726f7d2a700e37a319ea9a6bb25c064bfbd0f",
+      "sha256": "e5c9512b61d34b83e98f067478aae740e5d9d47f9b5b35dc4492a42b39b03ca4",
+      "metadataSha256": "e279d6198b11362d1b20e081d8eb69a68f3c403f54e2c40473281051f8462a90",
       "icon": "activities/youtube-music/icon.png",
       "iconSha256": "ca92012f8317a578b68a6d21011482ef9ebcba334fc0fe9a4caa7c092e47ac1e"
     }

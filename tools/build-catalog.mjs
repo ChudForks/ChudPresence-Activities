@@ -3,10 +3,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  ACTIVITY_BANNER_FILES,
   ACTIVITY_ID_PATTERN,
   ACTIVITY_KIND_VALUES,
   ACTIVITY_METADATA_FIELDS,
   ACTIVITY_SEMVER_PATTERN,
+  MAX_ACTIVITY_BANNER_BYTES,
   MAX_ACTIVITY_ICON_BYTES,
   MAX_ACTIVITY_METADATA_BYTES,
   MAX_ACTIVITY_SOURCE_BYTES,
@@ -24,6 +26,19 @@ const activityKinds = new Set(PRESENCE_KIND_VALUES);
 const defaultMediaKinds = new Set(ACTIVITY_KIND_VALUES);
 const metadataFields = new Set(ACTIVITY_METADATA_FIELDS);
 
+// ChudPresence shows these presence options for every Activity and refuses to install
+// packages whose own settings reuse their IDs.
+// Presence options an Activity may hide. Alternative display is reserved too, but it only
+// appears for Activities that declare settingsUi.alternativeDisplay.
+const HIDEABLE_OPTION_IDS = new Set(['showPaused', 'statusDisplay', 'showArtwork', 'showTimestamps', 'showButtons']);
+const RESERVED_SETTING_IDS = new Set([...HIDEABLE_OPTION_IDS, 'alternativeDisplay']);
+
+function requiresExtension22(metadata, versionPattern) {
+  const minimum = String(metadata.minExtensionVersion || '0.0.0').match(versionPattern);
+  const [major, minor] = [Number(minimum?.[1]), Number(minimum?.[2])];
+  return major > 2 || (major === 2 && minor >= 2);
+}
+
 function validateSettings(settings, directoryName) {
   if (settings === undefined) return;
   if (!Array.isArray(settings) || settings.length > 32) {
@@ -35,6 +50,9 @@ function validateSettings(settings, directoryName) {
         typeof setting.id !== 'string' || !/^[a-z][A-Za-z0-9_-]{0,63}$/.test(setting.id) || ids.has(setting.id) ||
         typeof setting.label !== 'string' || !setting.label.trim() || setting.label.length > 80) {
       throw new Error(`${directoryName}: setting IDs and labels are invalid or duplicated.`);
+    }
+    if (RESERVED_SETTING_IDS.has(setting.id)) {
+      throw new Error(`${directoryName}: setting ${setting.id} repeats a presence option ChudPresence already shows for every Activity.`);
     }
     ids.add(setting.id);
     let allowed = ['id', 'type', 'label', 'default'];
@@ -85,6 +103,33 @@ function validateSettings(settings, directoryName) {
       throw new Error(`${directoryName}: setting contains an unsupported field.`);
     }
   }
+}
+
+// A banner is recognized by its leading bytes, which must agree with its filename.
+const bannerSignatures = {
+  'banner.png': (bytes) => bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  'banner.jpg': (bytes) => bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])),
+  'banner.webp': (bytes) => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP',
+};
+
+/**
+ * Read and validate a package's banner: the one banner.png, banner.jpg, or banner.webp beside
+ * its metadata. The banner is listed in the catalog and is not package metadata, so extensions
+ * released before banners still install the package. Returns null for a package without one.
+ */
+export async function readBanner(directory, directoryName) {
+  const present = [];
+  for (const file of ACTIVITY_BANNER_FILES) {
+    if (await fs.access(path.join(directory, file)).then(() => true, () => false)) present.push(file);
+  }
+  if (!present.length) return null;
+  if (present.length > 1) throw new Error(`${directoryName}: keep one banner; found ${present.join(' and ')}.`);
+  const [file] = present;
+  const bytes = await fs.readFile(path.join(directory, file));
+  if (!bytes.length || bytes.length > MAX_ACTIVITY_BANNER_BYTES || !bannerSignatures[file](bytes)) {
+    throw new Error(`${directoryName}: ${file} must be a valid image of that format up to ${Math.round(MAX_ACTIVITY_BANNER_BYTES / 1024)} KB.`);
+  }
+  return { file, bytes };
 }
 
 function digest(value) {
@@ -211,9 +256,21 @@ export function validateMetadata(metadata, directoryName, metadataText = JSON.st
   }
   if (metadata.presence !== undefined &&
       (!metadata.presence || typeof metadata.presence !== 'object' || Array.isArray(metadata.presence) ||
-       Object.keys(metadata.presence).some((key) => key !== 'kind' && key !== 'navigationGraceMs') ||
+       Object.keys(metadata.presence).some((key) => !['kind', 'navigationGraceMs', 'logo'].includes(key)) ||
        (metadata.presence.kind !== undefined && !activityKinds.has(metadata.presence.kind)))) {
     throw new Error(`${directoryName}: presence kind is invalid.`);
+  }
+  if (metadata.presence?.logo !== undefined) {
+    // Discord rejects a presence whose image address is longer than 256 characters.
+    if (!validHttpsUrl(metadata.presence.logo) || metadata.presence.logo.length > 256) {
+      throw new Error(`${directoryName}: presence.logo must be an HTTPS URL of at most 256 characters without credentials.`);
+    }
+    // Older extensions reject metadata with this field, so they must not be offered the package.
+    const minimum = String(metadata.minExtensionVersion || '0.0.0').match(versionPattern);
+    const [major, minor] = [Number(minimum?.[1]), Number(minimum?.[2])];
+    if (!(major > 2 || (major === 2 && minor >= 2))) {
+      throw new Error(`${directoryName}: presence.logo requires minExtensionVersion 2.2.0 or newer.`);
+    }
   }
   if (metadata.presence?.navigationGraceMs !== undefined &&
       (!Number.isInteger(metadata.presence.navigationGraceMs) || metadata.presence.navigationGraceMs < 0 || metadata.presence.navigationGraceMs > 5000)) {
@@ -222,8 +279,33 @@ export function validateMetadata(metadata, directoryName, metadataText = JSON.st
   if (metadata.settingsUi !== undefined) {
     const ui = metadata.settingsUi;
     if (!ui || typeof ui !== 'object' || Array.isArray(ui) ||
-        Object.keys(ui).some((key) => key !== 'statusLabels')) {
-      throw new Error(`${directoryName}: settingsUi may contain only statusLabels.`);
+        Object.keys(ui).some((key) => !['statusLabels', 'hiddenOptions', 'alternativeDisplay'].includes(key))) {
+      throw new Error(`${directoryName}: settingsUi may contain only statusLabels, hiddenOptions, and alternativeDisplay.`);
+    }
+    if (ui.alternativeDisplay !== undefined) {
+      const alternative = ui.alternativeDisplay;
+      const text = (value, max) => value === undefined || (typeof value === 'string' && value.trim() && value.length <= max);
+      if (!alternative || typeof alternative !== 'object' || Array.isArray(alternative) ||
+          Object.keys(alternative).some((key) => !['label', 'description'].includes(key)) ||
+          !text(alternative.label, 80) || !text(alternative.description, 120)) {
+        throw new Error(`${directoryName}: settingsUi.alternativeDisplay may contain only a label up to 80 characters and a description up to 120.`);
+      }
+      // Older extensions reject the metadata and the reports' alternativeDisplay lines.
+      if (!requiresExtension22(metadata, versionPattern)) {
+        throw new Error(`${directoryName}: settingsUi.alternativeDisplay requires minExtensionVersion 2.2.0 or newer.`);
+      }
+    }
+    if (ui.hiddenOptions !== undefined) {
+      if (!Array.isArray(ui.hiddenOptions) || new Set(ui.hiddenOptions).size !== ui.hiddenOptions.length ||
+          ui.hiddenOptions.some((id) => !HIDEABLE_OPTION_IDS.has(id))) {
+        throw new Error(`${directoryName}: settingsUi.hiddenOptions may list each of ${[...HIDEABLE_OPTION_IDS].join(', ')} once.`);
+      }
+      // Older extensions reject metadata with this field, so they must not be offered the package.
+      const minimum = String(metadata.minExtensionVersion || '0.0.0').match(versionPattern);
+      const [major, minor] = [Number(minimum?.[1]), Number(minimum?.[2])];
+      if (!(major > 2 || (major === 2 && minor >= 2))) {
+        throw new Error(`${directoryName}: settingsUi.hiddenOptions requires minExtensionVersion 2.2.0 or newer.`);
+      }
     }
     if (ui.statusLabels !== undefined) {
       const labels = ui.statusLabels;
@@ -282,6 +364,11 @@ async function readPackage(directoryName) {
     }
     entry.icon = `activities/${directoryName}/icon.png`;
     entry.iconSha256 = digest(icon);
+  }
+  const banner = await readBanner(directory, directoryName);
+  if (banner) {
+    entry.banner = `activities/${directoryName}/${banner.file}`;
+    entry.bannerSha256 = digest(banner.bytes);
   }
   return entry;
 }

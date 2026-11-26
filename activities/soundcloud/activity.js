@@ -2,9 +2,26 @@ let lastSerialized = null;
 let lastSentAt = -Infinity;
 let reportTimerPending = false;
 let clock = null;
-let activitySettings = { showArtwork: true };
+let activitySettings = { showBrowsing: true };
 const MAX_SECONDS = 31_536_000;
 const PAUSE_ARTWORK_URL = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/presence-assets/pause.png';
+const SITE = 'https://soundcloud.com';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/soundcloud/icon.png';
+// Browsing shares only the section. Search text, track and playlist pages, and settings clear.
+const SECTIONS = [
+  [/^\/(?:discover)?$/, 'Browsing SoundCloud', '/discover'],
+  [/^\/feed$/, 'Browsing the feed', '/feed'],
+  [/^\/you\/(?:library|likes|sets|albums|following|history|stations)$/, 'Browsing the library', '/you/library'],
+  [/^\/search(?:\/[a-z]+)?$/, 'Searching SoundCloud', '/discover'],
+  [/^\/charts(?:\/[\w-]+)?$/, 'Browsing charts', '/charts/top'],
+];
+// First path parts that are SoundCloud pages rather than profiles.
+const RESERVED_ROUTES = new Set([
+  'charts', 'connect', 'creators', 'discover', 'feed', 'for-artists', 'getstarted', 'go', 'imprint',
+  'jobs', 'logout', 'messages', 'mobile', 'notifications', 'pages', 'people', 'popular', 'pro',
+  'search', 'settings', 'signin', 'signup', 'stations', 'tags', 'terms-of-use', 'upload', 'you',
+]);
+const PROFILE_TABS = /^(?:tracks|albums|sets|reposts|popular-tracks)$/;
 
 function textOf(node) {
   return String(node?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 256);
@@ -130,7 +147,7 @@ function collect() {
     return null;
   }
   const playback = playbackTiming(trackUrl, timing, playing);
-  const image = activitySettings.showArtwork ? artworkUrl(bar, title) : '';
+  const image = artworkUrl(bar, title);
   return {
     kind: 'song',
     media: { title, ...(artist ? { artist } : {}) },
@@ -146,16 +163,50 @@ function collect() {
   };
 }
 
+function browsingReport(details, url, button = 'Visit SoundCloud') {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: 'SoundCloud' },
+    buttons: [{ label: button, url }],
+  };
+}
+
+// Profiles name themselves only in the tab title, which never names a private track.
+function browsing() {
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  for (const [pattern, details, link] of SECTIONS) {
+    if (pattern.test(path)) return browsingReport(details, `${SITE}${link}`);
+  }
+  const [user, tab, ...rest] = path.split('/').filter(Boolean);
+  if (!user || RESERVED_ROUTES.has(user.toLowerCase()) || rest.length || (tab && !PROFILE_TABS.test(tab))) return null;
+  const profileUrl = serviceLink(`${SITE}/${user}`);
+  if (!profileUrl) return null;
+  const name = String(document.title || '').replace(/\s+/g, ' ').trim()
+    .match(/^Stream (.+?) music \| Listen to songs, albums, playlists for free on SoundCloud$/i)?.[1] || '';
+  return name ? browsingReport(`Viewing ${name}`.slice(0, 256), profileUrl, 'View profile')
+    : browsingReport('Browsing SoundCloud', profileUrl, 'View profile');
+}
+
+function currentReport() {
+  const report = collect();
+  if (report || activitySettings.showBrowsing === false) return report;
+  return browsing();
+}
+
 function tick() {
   if (ChudPresence.lifecycle.signal.aborted) return;
-  const report = collect();
+  const report = currentReport();
   const serialized = report ? JSON.stringify(report) : '';
   const now = Date.now();
   if (serialized === lastSerialized && now - lastSentAt < 8000) return;
   // Coalesce bursts of progress/DOM events to stay within V1's request budget.
   // Identity, pause, artwork, and clear changes should be sent immediately.
   const previous = lastSerialized ? JSON.parse(lastSerialized) : null;
-  const sameTrack = previous && report && previous.display.detailsUrl === report.display.detailsUrl;
+  const sameTrack = previous?.kind === 'song' && report?.kind === 'song' &&
+    previous.display.detailsUrl === report.display.detailsUrl;
   const samePresentation = sameTrack && previous.playback.state === report.playback.state &&
     JSON.stringify({ ...previous, playback: null }) === JSON.stringify({ ...report, playback: null });
   if (samePresentation && now - lastSentAt < 1000) {
@@ -182,17 +233,18 @@ function observePlayer() {
 observePlayer();
 ChudPresence.lifecycle.interval(tick, 2000);
 ChudPresence.navigation.onChange(() => { observePlayer(); tick(); });
-ChudPresence.media.onChange(tick);
-ChudPresence.dom.observe('.playControls', () => { observePlayer(); tick(); }, { immediate: true });
-document.addEventListener('visibilitychange', tick);
 ChudPresence.settings.onChange(({ settings }) => {
   activitySettings = { ...activitySettings, ...settings };
+  lastSerialized = null;
   tick();
 });
 ChudPresence.settings.getAll().then((settings) => {
   activitySettings = { ...activitySettings, ...settings };
   tick();
 }).catch(() => {});
+ChudPresence.media.onChange(tick);
+ChudPresence.dom.observe('.playControls', () => { observePlayer(); tick(); }, { immediate: true });
+document.addEventListener('visibilitychange', tick);
 ChudPresence.lifecycle.onCleanup(() => {
   observer.disconnect();
   document.removeEventListener('visibilitychange', tick);

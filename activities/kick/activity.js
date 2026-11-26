@@ -1,11 +1,13 @@
 const KICK_ORIGIN = 'https://kick.com';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/kick/icon.png';
 const RESERVED_ROUTES = new Set([
-  'auth', 'browse', 'categories', 'category', 'clips', 'dashboard', 'following',
+  'auth', 'browse', 'categories', 'category', 'clips', 'dashboard', 'events', 'following',
   'login', 'register', 'search', 'settings', 'subscriptions', 'video', 'videos',
 ]);
 
 let lastSerialized = null;
 let lastSentAt = 0;
+let activitySettings = { showBrowsing: true };
 
 function textOf(element) {
   return (element?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -149,9 +151,60 @@ function collect() {
   };
 }
 
+// Letters and digits only, so a page's name and its address compare alike.
+function comparable(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function browsingReport(details, url, button = 'Visit Kick') {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: 'Kick' },
+    buttons: [{ label: button, url }],
+  };
+}
+
+// Browsing shares the section, a category, or the channel being viewed. A page title can
+// still be the last page's for a moment after the address changes, so a title is used only
+// when it names the page's own address. Other pages, such as legal pages, clear.
+function browsing() {
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') return browsingReport('Browsing Kick', `${KICK_ORIGIN}/`);
+  if (/^\/search(?:\/|$)/i.test(path)) return browsingReport('Searching Kick', `${KICK_ORIGIN}/`);
+  if (/^\/following(?:\/|$)/i.test(path)) return browsingReport('Browsing followed channels', `${KICK_ORIGIN}/following`);
+  if (/^\/(?:browse|categories)(?:\/|$)/i.test(path)) return browsingReport('Browsing categories', `${KICK_ORIGIN}/browse`);
+  const category = path.match(/^\/category\/([\w-]{1,100})$/i)?.[1];
+  if (category) {
+    const name = String(document.title || '').replace(/\s+/g, ' ').trim()
+      .match(/^(.+?) Streaming - Live Streams on KICK$/i)?.[1] || '';
+    const named = name && comparable(name) === comparable(category);
+    return browsingReport(named ? `Browsing ${name}`.slice(0, 256) : 'Browsing categories',
+      `${KICK_ORIGIN}/category/${category.toLowerCase()}`);
+  }
+  const channel = channelName();
+  if (!/^[\w-]{1,64}$/.test(channel)) return null;
+  // Usernames have no spaces, and the title starts with the channel's name. Letter case
+  // and - or _ may differ from the address; anything else is another channel's title.
+  const name = String(document.title || '').trim().split(/\s+/)[0] || '';
+  const same = (value) => value.toLowerCase().replace(/-/g, '_');
+  if (!name || same(name) !== same(channel)) return null;
+  return browsingReport(`Viewing ${name}`.slice(0, 256),
+    `${KICK_ORIGIN}/${encodeURIComponent(channel.toLowerCase())}`, 'View channel');
+}
+
+function currentReport() {
+  const report = collect();
+  if (report || activitySettings.showBrowsing === false) return report;
+  return browsing();
+}
+
 function tick() {
   if (ChudPresence.lifecycle.signal.aborted) return;
-  const report = collect();
+  const report = currentReport();
   const serialized = report ? JSON.stringify(report) : '';
   const now = Date.now();
   if (serialized === lastSerialized && now - lastSentAt < 8000) return;
@@ -178,6 +231,16 @@ ChudPresence.navigation.onChange(() => {
 });
 ChudPresence.media.onChange(tick);
 ChudPresence.dom.observe('video', tick);
+ChudPresence.settings.onChange(({ settings }) => {
+  activitySettings = { ...activitySettings, ...settings };
+  lastSerialized = null;
+  lastSentAt = 0;
+  tick();
+});
+ChudPresence.settings.getAll().then((settings) => {
+  activitySettings = { ...activitySettings, ...settings };
+  tick();
+}).catch(() => {});
 document.addEventListener('play', tick, true);
 document.addEventListener('pause', tick, true);
 document.addEventListener('loadedmetadata', tick, true);

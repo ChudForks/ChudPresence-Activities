@@ -353,6 +353,8 @@ function buildMediaReport(item, snapshot, client) {
   } else {
     report.display.state = text([item.ProductionYear, ...(Array.isArray(item.Genres) ? item.Genres.slice(0, 2) : []),
       Number.isFinite(item.CommunityRating) ? `★ ${item.CommunityRating.toFixed(1)}` : ''].filter(Boolean).join(' • '));
+    // The second line is the year, genres and rating, so the Artist / series choice shows the title instead.
+    report.display.statusFields = { artist: 'details' };
   }
   if (settings.showOverview && text(item.Overview)) report.display.state = text(item.Overview);
   const imdb = item.ProviderIds?.Imdb;

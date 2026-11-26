@@ -33,6 +33,10 @@
                   "artist": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S" },
                   "track": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "\\S" }
                 }
+              },
+              "hiddenOptions": {
+                "type": "array", "maxItems": 5, "uniqueItems": true,
+                "items": { "enum": ["showPaused", "statusDisplay", "showArtwork", "showTimestamps", "showButtons"] }
               }
             }
           },
@@ -40,14 +44,20 @@
           "entry": { "type": "string" },
           "metadata": { "type": "string" },
           "icon": { "type": "string" },
+          "banner": { "type": "string", "pattern": "^activities/[a-z0-9][a-z0-9-]{1,63}/banner\\.(png|jpg|webp)$" },
           "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
           "metadataSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-          "iconSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          "iconSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "bannerSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
         },
         "allOf": [
           {
             "if": { "required": ["icon"] },
             "then": { "required": ["iconSha256"] }
+          },
+          {
+            "if": { "required": ["banner"] },
+            "then": { "required": ["bannerSha256"] }
           }
         ]
       }

@@ -1,25 +1,61 @@
 let lastSerialized = null;
 let lastSentAt = 0;
-let activitySettings = { displayOrder: 'series', showArtwork: true };
+let activitySettings = { displayOrder: 'series', showArtwork: true, showBrowsing: true };
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/67movies/icon.png';
 let metadata = null;
 let metadataKey = '';
 let metadataRetryAt = 0;
 let lastRoute = null;
 let cachedKey = '';
 let cachedArtwork = '';
-let player = { position: 0, duration: 0, playing: false, ended: false, updatedAt: 0 };
-
 const TMDB_API_KEY = 'a46c50a0ccb1bafe2b15665df7fad7e1';
+// Origins of the iframe src for each server in the 67Movies picker.
 const PLAYER_ORIGINS = new Set([
   'https://111movies.net',
-  'https://player.vidlove.cc',
+  'https://api.cinezo.net',
+  'https://embed.vidrift.net',
+  'https://player.vidcine.net',
   'https://player.videasy.net',
+  'https://player.vidlove.cc',
+  'https://player.vidmario.net',
+  'https://player.vidqueen.st',
+  'https://vidbolt.xyz',
+  'https://vidlink.pro',
   'https://vidsuper.net',
+  'https://vidup.to',
+  'https://vsembed.ru',
 ]);
+// Players that post { type: 'PLAYER_EVENT' | 'MEDIA_DATA' | 'WATCH_PROGRESS', data }.
+// api.cinezo.net redirects to player.cinezo.live and 111movies.net to VidMario,
+// so their messages come from these origins rather than the iframe src.
+const PLAYER_EVENT_ORIGINS = new Set([
+  'https://player.cinezo.live',
+  'https://player.vidcine.net',
+  'https://player.vidlove.cc',
+  'https://player.vidmario.net',
+  'https://player.vidqueen.st',
+  'https://vidlink.pro',
+  'https://vidup.to',
+]);
+const PLAYER_MESSAGE_ORIGINS = new Set([...PLAYER_ORIGINS, ...PLAYER_EVENT_ORIGINS]);
+const PLAY_EVENTS = new Set(['play', 'playing', 'resume']);
+const PAUSE_EVENTS = new Set(['pause', 'paused', 'unavailable', 'error']);
+const END_EVENTS = new Set(['ended', 'complete', 'completed']);
+const CLOCK_EVENTS = new Set(['timeupdate', 'progress']);
+// VidCine keeps sending the same whole-second time every second while paused,
+// with no pause event. A clock that stops moving this long counts as paused.
+const STALL_MS = 2500;
+const EVENT_FRESH_MS = 8000;
 
-function routeFromPath(pathname, prefix = 'watch', allowIncompleteTv = false) {
+function freshPlayer() {
+  return { position: 0, duration: 0, playing: false, ended: false, updatedAt: 0, clockPosition: -1, advancedAt: 0 };
+}
+
+let player = freshPlayer();
+
+function routeFromPath(pathname, prefixPattern = 'watch/', allowIncompleteTv = false) {
   const match = String(pathname || '').match(
-    new RegExp(`^/${prefix}/(movie|tv)/(\\d+)(?:/(\\d+)/(\\d+))?/?$`, 'i'),
+    new RegExp(`^/${prefixPattern}(movie|tv)/(\\d+)(?:/(\\d+)/(\\d+))?/?$`, 'i'),
   );
   if (!match) return null;
   const type = match[1].toLowerCase();
@@ -49,7 +85,8 @@ function playerFrames() {
 function playerRouteInfo(pageRoute) {
   if (pageRoute?.type !== 'tv') return null;
   for (const { frame, url } of playerFrames()) {
-    const route = routeFromPath(url.pathname, 'embed');
+    // VidQueen-style players use /embed/tv/..., VidBolt, Vidup and others /tv/...
+    const route = routeFromPath(url.pathname, '(?:embed/)?');
     if (route?.type === pageRoute.type && route.id === pageRoute.id) {
       route.frame = frame;
       return route;
@@ -90,7 +127,7 @@ function historyRoute(pageRoute) {
 function liveRouteInfo() {
   // /watch/movie/{id} is a movie. /watch/tv/{id} is a show; the selected
   // season and episode live in the embed URL or continue-watching history.
-  const pageRoute = routeFromPath(location.pathname, 'watch', true);
+  const pageRoute = routeFromPath(location.pathname, 'watch/', true);
   if (!pageRoute) return null;
   const embeddedRoute = playerRouteInfo(pageRoute);
   if (embeddedRoute) return embeddedRoute;
@@ -99,7 +136,7 @@ function liveRouteInfo() {
 }
 
 function routeInfo() {
-  const pageRoute = routeFromPath(location.pathname, 'watch', true);
+  const pageRoute = routeFromPath(location.pathname, 'watch/', true);
   // A /movie URL must never keep a previous /tv route, and the reverse.
   if (lastRoute && pageRoute && (lastRoute.type !== pageRoute.type || lastRoute.id !== pageRoute.id)) {
     lastRoute = null;
@@ -340,102 +377,156 @@ async function loadMetadata(route) {
 
 function ensureMetadata(route) {
   if (route.key !== metadataKey) {
-    player = { position: 0, duration: 0, playing: false, ended: false, updatedAt: 0 };
+    player = freshPlayer();
     loadMetadata(route);
     return;
   }
   if (metadataRetryAt && Date.now() >= metadataRetryAt) loadMetadata(route);
 }
 
-function normalizedPlayerEvent(event) {
-  if (!PLAYER_ORIGINS.has(event.origin) || !event.data) return null;
-  const data = event.data;
+function messageData(data) {
+  if (typeof data === 'string') {
+    try {
+      return JSON.parse(data);
+    } catch {
+      return null;
+    }
+  }
+  return data && typeof data === 'object' ? data : null;
+}
 
-  if (event.origin === 'https://111movies.net' && typeof data === 'object') {
+function eventName(value) {
+  return typeof value === 'string' ? value.toLowerCase() : '';
+}
+
+function normalizedPlayerEvent(event) {
+  const data = messageData(event.data);
+  if (!data) return null;
+  const inner = data.data && typeof data.data === 'object' ? data.data : null;
+
+  if (PLAYER_EVENT_ORIGINS.has(event.origin)) {
+    if (data.type === 'PLAYER_EVENT' && inner) {
+      return {
+        event: eventName(inner.event),
+        position: Number(inner.currentTime),
+        duration: Number(inner.duration),
+      };
+    }
+    if (data.type === 'WATCH_PROGRESS' && inner) {
+      return {
+        event: eventName(inner.eventType) || 'timeupdate',
+        position: Number(inner.currentTime),
+        duration: Number(inner.duration),
+      };
+    }
+    // VidQueen, VidMario and VidCine put this title's progress at data.progress.
+    // Vidlink and Vidup send their whole history keyed by id instead; that is
+    // skipped, since their PLAYER_EVENT messages already carry the time.
+    if (data.type === 'MEDIA_DATA' && inner?.progress) {
+      return {
+        event: 'mediadata',
+        position: Number(inner.progress.watched),
+        duration: Number(inner.progress.duration),
+      };
+    }
+    return null;
+  }
+
+  if (event.origin === 'https://111movies.net' && typeof data.event === 'string') {
     return {
-      event: String(data.event || '').toLowerCase(),
-      position: Number(data.data?.currentTime),
-      duration: Number(data.data?.duration),
+      event: eventName(data.event),
+      position: Number(inner?.currentTime),
+      duration: Number(inner?.duration),
     };
   }
 
-  if (event.origin === 'https://player.vidlove.cc' && typeof data === 'object') {
-    if (data.type === 'MEDIA_DATA' && data.data?.progress) {
-      return {
-        event: 'timeupdate',
-        position: Number(data.data.progress.watched),
-        duration: Number(data.data.progress.duration),
-      };
-    }
-    if (data.type === 'WATCH_PROGRESS' && data.data) {
-      return {
-        event: String(data.data.eventType || 'timeupdate').toLowerCase(),
-        position: Number(data.data.currentTime),
-        duration: Number(data.data.duration),
-      };
-    }
-    if (data.type === 'PLAYER_EVENT' && data.data) {
-      return {
-        event: String(data.data.event || '').toLowerCase(),
-        position: Number(data.data.currentTime),
-        duration: Number(data.data.duration),
-      };
-    }
+  if (event.origin === 'https://embed.vidrift.net' && typeof data.type === 'string' && data.type.startsWith('vidrift:')) {
+    const name = data.type.slice('vidrift:'.length);
+    return {
+      event: name === 'unpaused' ? 'play' : name === 'paused' ? 'pause' : name,
+      position: Number(data.currentTime),
+      duration: Number(data.duration),
+    };
   }
 
-  if (event.origin === 'https://player.videasy.net' && typeof data === 'string') {
-    try {
-      const parsed = JSON.parse(data);
-      return {
-        event: String(parsed.event || parsed.type || 'timeupdate').toLowerCase(),
-        position: Number(parsed.timestamp),
-        duration: Number(parsed.duration),
-      };
-    } catch {
-      return null;
-    }
+  if (event.origin === 'https://vidbolt.xyz' && typeof data.type === 'string') {
+    return {
+      event: eventName(data.type),
+      position: Number(data.time),
+      duration: Number(data.duration),
+    };
+  }
+
+  if (event.origin === 'https://player.videasy.net' && typeof event.data === 'string') {
+    return {
+      event: eventName(data.event || data.type) || 'timeupdate',
+      position: Number(data.timestamp),
+      duration: Number(data.duration),
+    };
   }
 
   if (event.origin === 'https://vidsuper.net') {
-    try {
-      const parsed = typeof data === 'string' ? JSON.parse(data) : data;
-      return {
-        event: String(parsed.type || '').toLowerCase(),
-        position: Number(parsed.progress),
-        duration: Number(parsed.duration),
-      };
-    } catch {
-      return null;
-    }
+    return {
+      event: eventName(data.type),
+      position: Number(data.progress),
+      duration: Number(data.duration),
+    };
   }
 
   return null;
 }
 
 function onPlayerMessage(event) {
+  if (!PLAYER_MESSAGE_ORIGINS.has(event.origin) || !event.source) return;
   const route = routeInfo();
   if (!route) return;
-  const playerFrame = playerFrames().find(({ url }) => url.origin === event.origin)?.frame;
-  if (!playerFrame || event.source !== playerFrame.contentWindow) return;
+  // Match the frame by its window, not its src origin: some servers redirect
+  // the frame to another player origin before it starts posting.
+  if (!playerFrames().some(({ frame }) => frame.contentWindow === event.source)) return;
   const update = normalizedPlayerEvent(event);
   if (!update) return;
 
-  const previousPosition = player.position;
-  if (Number.isFinite(update.position) && update.position >= 0) player.position = update.position;
+  const now = Date.now();
+  const position = Number.isFinite(update.position) && update.position >= 0 ? update.position : null;
   if (Number.isFinite(update.duration) && update.duration > 1) player.duration = update.duration;
 
-  if (['pause', 'paused', 'ended', 'complete', 'completed'].includes(update.event)) {
-    player.playing = false;
-    player.ended = update.event !== 'pause' && update.event !== 'paused';
-  } else if (['play', 'playing', 'resume', 'timeupdate', 'progress'].includes(update.event)) {
-    player.playing =
-      update.event !== 'timeupdate' ||
-      !Number.isFinite(update.position) ||
-      update.position > previousPosition + 0.01 ||
-      player.playing;
-    player.ended = false;
+  if (update.event === 'mediadata') {
+    // MEDIA_DATA rides along with PLAYER_EVENT and can trail it, so it only
+    // fills the time before the player has reported anything else.
+    if (position !== null && !player.updatedAt) player.position = position;
+    tick();
+    return;
   }
-  player.updatedAt = Date.now();
+  if (position !== null) player.position = position;
+
+  if (END_EVENTS.has(update.event)) {
+    player.playing = false;
+    player.ended = true;
+  } else if (PAUSE_EVENTS.has(update.event)) {
+    player.playing = false;
+    player.ended = false;
+  } else if (PLAY_EVENTS.has(update.event)) {
+    player.playing = true;
+    player.ended = false;
+    player.advancedAt = now;
+  } else if (CLOCK_EVENTS.has(update.event)) {
+    // The first time seen has nothing to compare with, so it never counts as moving.
+    if (position !== null && player.clockPosition >= 0 && position > player.clockPosition + 0.01) {
+      player.playing = true;
+      player.ended = false;
+      player.advancedAt = now;
+    } else if (position !== null && now - player.advancedAt >= STALL_MS) {
+      player.playing = false;
+    }
+  } else {
+    // seeked, durationchange, ready and the like say nothing about play state.
+    // A seek still moves the clock, so it is not mistaken for playback later.
+    if (position !== null) player.clockPosition = position;
+    tick();
+    return;
+  }
+  if (position !== null) player.clockPosition = position;
+  player.updatedAt = now;
   tick();
 }
 
@@ -505,11 +596,13 @@ function collect() {
   } : {
     details: String(title).slice(0, 256),
     state: '',
+    // The second line falls back to 67Movies, so the artist choice shows the movie instead.
+    statusFields: { artist: 'details' },
   };
   const largeText = show
     ? [seasonLabel, episodeName].filter((part, index, parts) => part && parts.indexOf(part) === index).join(' • ')
     : title;
-  const eventFresh = player.updatedAt && Date.now() - player.updatedAt < 8_000;
+  const eventFresh = player.updatedAt && Date.now() - player.updatedAt < EVENT_FRESH_MS;
   const position = boundedTime(player.position || stored.position);
   const duration = boundedTime(player.duration || stored.duration || metadata?.duration || 0);
 
@@ -539,9 +632,25 @@ function collect() {
   };
 }
 
+// 67Movies keeps its Movies, TV and 4K tabs on the home page, so browsing shares only that
+// the home page is open, and never its address's query.
+function browsing() {
+  if (activitySettings.showBrowsing === false || !isServiceHost(location.hostname)) return null;
+  if ((location.pathname.replace(/\/+$/, '') || '/') !== '/') return null;
+  const home = homeUrl();
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: 'Browsing 67Movies' },
+    display: { details: 'Browsing 67Movies', detailsUrl: home, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large: LOGO, largeText: '67Movies' },
+    buttons: [{ label: 'Visit 67Movies', url: home }],
+  };
+}
+
 function tick() {
   if (ChudPresence.lifecycle.signal.aborted) return;
-  const report = collect();
+  const report = collect() || browsing();
   const serialized = report ? JSON.stringify(report) : '';
   const now = Date.now();
   if (serialized === lastSerialized && now - lastSentAt < 8000) return;

@@ -80,7 +80,8 @@ is needed. Third-party popup focus behavior needs verification per browser.
 activities/<activity-id>/
 ├── metadata.json
 ├── activity.js
-└── icon.png (optional; declare as "icon": "icon.png")
+├── icon.png (optional; declare as "icon": "icon.png")
+└── banner.webp (optional; or banner.jpg or banner.png; not declared in metadata)
 ```
 
 Metadata requires `id`, `name`, `description`, semantic `version`,
@@ -106,8 +107,58 @@ patterns cannot contain a query string, fragment, or backslash. The runtime
 matches the URL path and query together, so a trailing `*` also covers query
 parameters. A package builds to one self-contained `activity.js` entry;
 `frames: "all"` applies it to each matching frame. Metadata is limited to 64 KB
-and an optional icon to 256 KB. Metadata, source, and icon limits are separate
-file limits.
+and an optional icon and an optional banner to 256 KB each. Metadata, source,
+icon, and banner limits are separate file limits.
+
+### Library banner (extension 2.2.0)
+
+A package may ship one banner image for the Activity Library. Place a file
+named `banner.webp`, `banner.jpg`, or `banner.png` beside `metadata.json`;
+nothing is added to the metadata. The file must be the format its name says,
+and a package keeps only one. A banner is optional: a package without one
+keeps the glow drawn from its icon. `node tools/build-catalog.mjs` finds the
+file, validates it, and records its path and `bannerSha256` in the catalog.
+
+The Library shows the banner in two places with different shapes, always
+filling the space and cropping from the centre:
+
+| Place | Shape | What shows |
+| --- | --- | --- |
+| Activity card | about 2:1, down to 1.6:1 on narrow cards | The full height, with the left and right edges trimmed. The image fades out toward the Activity's name, so the upper half is what reads. |
+| Activity page heading | about 3.4:1 on a laptop, wider on large displays, taller than wide on phones | The full width with the top and bottom trimmed on desktop. The name, description and controls sit over the lower half, under a dark scrim. |
+
+Choosing and preparing a banner:
+
+- **Size**: 1600 × 640 pixels (5:2). That shape sits between the card and the
+  heading, so neither view crops much.
+- **Safe area**: keep the subject inside the central 800 × 320 pixels. That
+  area shows in every desktop view. Treat everything outside it as background
+  that may be cut off.
+- **Subject**: show what the site is like, not its logo. The icon already sits
+  on top of the banner, and a second logo competes with it. Avoid text: it is
+  cropped differently in each view and collides with the Activity's name.
+- **Tone**: the Library is dark and its text is white. Prefer mid-tone or dark
+  images in the site's own colours, and keep bright or busy areas out of the
+  lower left, where the name sits, and the top corners, where the card shows
+  the icon and the status badge.
+- **Detail**: the card is about 440 pixels wide. Large shapes and colour carry
+  at that size; fine detail does not.
+- **Format**: WebP at quality 80 to 90 or JPEG suits photographs, gradients
+  and rendered artwork, usually in 40 to 120 KB. Keep PNG for flat artwork
+  with few colours. Use an opaque, still image.
+- **Rights**: use artwork you made or are licensed to distribute. A service's
+  brand guidelines usually cover its logo and colours, not its shows, films,
+  or album covers.
+
+To preview a banner, load the package in **Activity Library → Developer →
+Load local Activity**, choosing the banner file together with `metadata.json`
+and `activity.js`, then look at the card and open the Activity's page.
+
+A banner needs no `minExtensionVersion`. It is a package file and a catalog
+field, not package metadata, so extensions before **2.2.0** install and update
+the same package and leave the banner out. Do not add a `banner` field to
+`metadata.json`: every extension version rejects metadata fields it does not
+know. Changing a banner requires a version bump, like any other package file.
 
 Optional `presence.kind` may be `music`, `video`, `streaming`, or `generic`.
 The runtime accepts that field but does not copy it onto the published track.
@@ -149,6 +200,28 @@ must be non-empty strings of at most 80 characters. They change only the
 choice text; the `app`, `artist`, and `track` preference values and Discord
 presence formatting remain the same. These are extension preferences, not
 Activity settings, and `ChudPresence.settings` does not return them.
+
+An Activity that never uses one of the popup's presence options (`showPaused`,
+`statusDisplay`, `showArtwork`, `showTimestamps`, or `showButtons`) can leave it
+out of its settings with `settingsUi.hiddenOptions`, for example
+`"hiddenOptions": ["showButtons"]` for one that never reports buttons. Each ID
+may appear once. The option's saved value is kept, and it still applies if the
+Activity reports that kind of data. This needs ChudPresence 2.2.0, so the
+catalog build requires `minExtensionVersion` 2.2.0 or newer with it.
+ChudPresence 2.1.3 and older cannot read a catalog that contains this field.
+
+ChudPresence 2.2.0 shows the Activity's logo whenever its presence has no
+usable artwork: with `showArtwork` off, or when a report has no
+`artwork.large`, one that is not HTTPS, or one longer than 256 characters,
+which Discord would reject. Discord then shows the Activity's logo rather than
+ChudPresence's. With `showArtwork` on, the report's other artwork fields, such
+as a small paused badge, stay with the logo. The logo is `presence.logo` in
+metadata, a public HTTPS address of at most 256 characters, for example
+`"presence": { "logo": "https://example.com/logo.png" }`. Without one, a
+catalog install uses its `icon.png` from the catalog revision it was installed
+from, and a local package has no logo, so its presence has no image then. The
+catalog build requires `minExtensionVersion` 2.2.0 or newer with
+`presence.logo`.
 
 On Chromium, registered scripts run at `document_end`, once the DOM exists.
 Chromium does not start a registered user script when a same-document History
@@ -238,6 +311,68 @@ ChudPresence.report({
   artwork: { large: 'https://example.com/logo.png', largeText: 'Example' },
 });
 ```
+
+Starting in extension **2.2.0**, V1 and V2 reports can include
+`display.statusFields` to choose the line each saved Status display choice
+shows for that report. The user's choice still applies. Keys are the choices
+`app`, `artist`, and `track`; values are `name`, `details`, or `state`. Choices
+left out keep the usual mapping, and `statusDisplayOverride` takes precedence.
+A movie whose second line is its year can send
+`statusFields: { artist: 'details' }`, so the artist choice shows the title
+instead of the year. Older extensions reject reports with this field, so
+packages using it should declare `minExtensionVersion: '2.2.0'`.
+
+### Alternative display (extension 2.2.0)
+
+An Activity can offer a second layout for its presence, which people switch on
+with **Alternative display** in its settings. What the layout shows is up to
+each Activity. For example, the Crunchyroll Activity puts the series in
+Discord's heading, so the card reads "Watching Black Clover", followed by the
+episode name and then its season part and episode number. Another Activity
+could keep its own name in the heading and only change the lines below it.
+
+Declare the layout with `settingsUi.alternativeDisplay`, and describe in a few
+words what it shows. The switch appears only for Activities that declare it:
+
+```json
+{
+  "settingsUi": {
+    "alternativeDisplay": { "description": "Watching the series, then the episode and its season" }
+  }
+}
+```
+
+`label` (up to 80 characters, default "Alternative display") and `description`
+(up to 120 characters) are both optional. Then send the layout's lines with each
+report in `alternativeDisplay`:
+
+```js
+ChudPresence.report({
+  kind: 'episode',
+  media: { title: 'The 5 Spirit Guardians', series: 'Black Clover' },
+  display: { details: 'Black Clover', state: 'Season 1 Part 4, Episode 1' },
+  alternativeDisplay: {
+    name: 'Black Clover',
+    details: 'The 5 Spirit Guardians',
+    state: 'Season 1 Part 4, Episode 1',
+    statusFields: { app: 'name', artist: 'name', track: 'details' },
+    largeText: 'The contingent of Magic Knights arrives in the Heart Kingdom.',
+  },
+  playback: { state: 'playing', position: 120, duration: 1430 },
+});
+```
+
+While the switch is on, ChudPresence uses these fields in place of `display`.
+`name` replaces the Activity name in Discord's heading and `largeText` replaces
+`artwork.largeText`. `details`, `detailsUrl`, `state`, `stateUrl`, `hideState`,
+`statusFields`, and `statusDisplayOverride` work as they do in `display`. Fields
+left out are not taken from `display`; `details` and `state` default as they
+would in a report without `display`. Reports without `alternativeDisplay`, such as
+browsing reports, keep their usual lines while the switch is on. The switch is
+off by default and is not part of Link settings sync. Activity code never reads
+it, so always send both layouts. Older extensions reject reports and metadata
+with these fields, so the catalog build requires `minExtensionVersion` 2.2.0 or
+newer with `settingsUi.alternativeDisplay`.
 
 Report URLs must use HTTPS, contain no credentials, and be at most 2048
 characters. Text fields are limited to 256 characters. `season` and `episode`
@@ -357,9 +492,9 @@ uninstalled. Failures reject with an `Error` carrying `name`, `message`, and
 
 Activities can declare up to 32 settings in `metadata.json`. Supported types are
 `boolean`, `select`, `string`, `number`, and `range`; numeric settings declare
-`min` and `max`, with an optional positive `step`. The Library renders the
-matching control and saves values with the Activity. Activity code can read
-settings and listen for changes:
+`min` and `max`, with an optional positive `step`. The popup and the Activity
+Library render the matching control and save values with the Activity.
+Activity code can read settings and listen for changes:
 
 ```js
 const displayMode = await ChudPresence.settings.get('displayMode');
@@ -373,6 +508,14 @@ Change listeners are removed with the Activity lifecycle. Values persist across
 updates when the new setting definition still accepts them; changed or removed
 values fall back to their new defaults. Invalid setting IDs or values are
 rejected. `runtime.has('settings')` reports this feature.
+
+ChudPresence shows its own presence options for every Activity, beside the
+Activity's settings: `showPaused`, `statusDisplay`, `showArtwork`,
+`showTimestamps`, and `showButtons`. They are applied when the presence is
+built, so report artwork, timestamps, and buttons as usual and leave hiding them
+to these options. Settings that reuse those IDs are rejected by the catalog
+build and at installation. When an update removes such a setting that was
+switched off, ChudPresence turns off its own matching option instead.
 
 `dom.waitFor(selector, options)` resolves to the first matching element already
 present or added later. Selectors are limited to 512 characters. It accepts

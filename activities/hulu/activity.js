@@ -1,6 +1,5 @@
 let lastSerialized = null;
 let lastSentAt = 0;
-let activitySettings = { showArtwork: true };
 const EPISODE_DATA_RETRY_DELAYS_MS = [2000, 5000, 10000, 20000, 30000];
 let episodeData = null;
 let episodeDataKey = '';
@@ -18,6 +17,23 @@ let movieArtworkRequestToken = 0;
 let movieArtworkAttempts = 0;
 let movieArtworkNextRetryAt = 0;
 let movieArtworkStatus = 'idle';
+let activitySettings = { showBrowsing: true };
+let browsingMemo = { href: '', at: -Infinity, report: null };
+const SITE = 'https://www.hulu.com';
+const LOGO = 'https://raw.githubusercontent.com/ChudForks/ChudPresence-Activities/main/activities/hulu/icon.png';
+// Browsing shares the section, or the series or movie being viewed. Search text,
+// account and profile pages, and anything else clear.
+const SECTIONS = [
+  [/^\/(?:hub\/home)?$/, 'Browsing Hulu', '/hub/home'],
+  [/^\/hub\/tv$/, 'Browsing TV', '/hub/tv'],
+  [/^\/hub\/movies$/, 'Browsing movies', '/hub/movies'],
+  [/^\/hub\/originals$/, 'Browsing Originals', '/hub/originals'],
+  [/^\/hub\/kids$/, 'Browsing Kids', '/hub/kids'],
+  [/^\/(?:hub\/networks|network\/[\w-]+)$/, 'Browsing networks', '/hub/networks'],
+  [/^\/hub\/[\w-]+(?:\/[\w-]+)*$/, 'Browsing Hulu', '/hub/home'],
+  [/^\/my-stuff$/, 'Browsing My Stuff', '/my-stuff'],
+  [/^\/search$/, 'Searching Hulu', '/hub/home'],
+];
 
 function textOf(element) {
   return String(element?.textContent || '').replace(/\s+/g, ' ').trim();
@@ -559,7 +575,10 @@ function collect() {
         details: episodeName,
         state: seriesName || episodeInfo,
       },
-    } : {}),
+    } : {
+      // A movie's second line falls back to Hulu, so the Series choice shows the movie instead.
+      display: { statusFields: { artist: 'details' } },
+    }),
     playback: {
       state: playing ? 'playing' : 'paused',
       position: Math.max(0, position) || 0,
@@ -567,10 +586,10 @@ function collect() {
       live: false,
       rate: Number.isFinite(rate) && rate >= 0 && rate <= 16 ? rate : 1,
     },
-    artwork: activitySettings.showArtwork ? {
+    artwork: {
       ...(artwork ? { large: artwork } : {}),
       largeText: isEpisode ? [episodeInfo, episodeName].filter(Boolean).join(' • ') : episodeName,
-    } : {},
+    },
     buttons: [
       currentUrl && { label: 'Watch on Hulu', url: currentUrl },
       homeUrl && { label: 'Open Hulu', url: homeUrl },
@@ -579,9 +598,64 @@ function collect() {
   };
 }
 
+function browsingReport(details, url, { large = LOGO, largeText = 'Hulu', button = 'Visit Hulu' } = {}) {
+  return {
+    kind: 'generic',
+    focusPolicy: 'foreground',
+    media: { title: details },
+    display: { details, detailsUrl: url, statusDisplayOverride: 'name', hideState: true },
+    artwork: { large, largeText },
+    buttons: [{ label: button, url }],
+  };
+}
+
+// A series or movie page's own record, matched by its address, so a record left over from
+// the last page is never used.
+function titleRecord(path) {
+  for (const item of jsonLdItems()) {
+    if (!/^(?:TVSeries|Movie)$/.test(String(item['@type'] || '')) || typeof item.name !== 'string') continue;
+    try {
+      if (new URL(item.url, location.origin).pathname.replace(/\/+$/, '') === path) return item;
+    } catch {
+      // A record without a usable address is skipped.
+    }
+  }
+  return null;
+}
+
+function browsing() {
+  if (!/(^|\.)hulu\.com$/i.test(location.hostname)) return null;
+  const path = location.pathname.replace(/\/+$/, '') || '/';
+  for (const [pattern, details, link] of SECTIONS) {
+    if (pattern.test(path)) return browsingReport(details, `${SITE}${link}`);
+  }
+  const type = path.match(/^\/(series|movie)\/[\w-]{1,200}$/)?.[1];
+  if (!type) return null;
+  const record = titleRecord(path);
+  const name = String(record?.name || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const url = huluUrl(`${SITE}${path}`);
+  if (!name || !url) return browsingReport('Browsing Hulu', `${SITE}/hub/home`);
+  const poster = imageUrl(record.image);
+  return browsingReport(`Viewing ${name}`, url, {
+    large: poster && poster.length <= 256 ? poster : LOGO,
+    largeText: poster && poster.length <= 256 ? name : 'Hulu',
+    button: type === 'series' ? 'View series' : 'View movie',
+  });
+}
+
+// Browsing pages change often while their rows load; read each page's records once a second.
+function currentBrowsing() {
+  if (activitySettings.showBrowsing === false) return null;
+  const now = Date.now();
+  if (browsingMemo.href !== location.href || now - browsingMemo.at >= 1000) {
+    browsingMemo = { href: location.href, at: now, report: browsing() };
+  }
+  return browsingMemo.report;
+}
+
 function tick() {
   if (ChudPresence.lifecycle.signal.aborted) return;
-  const report = collect();
+  const report = isHuluWatchPage() ? collect() : currentBrowsing();
   if (report === undefined) return;
   const serialized = report ? JSON.stringify(report) : '';
   const now = Date.now();
@@ -630,6 +704,18 @@ ChudPresence.navigation.onChange(() => {
   tick();
 });
 ChudPresence.media.onChange(tick);
+ChudPresence.settings.onChange(({ settings }) => {
+  activitySettings = { ...activitySettings, ...settings };
+  browsingMemo = { href: '', at: -Infinity, report: null };
+  lastSerialized = null;
+  lastSentAt = 0;
+  tick();
+});
+ChudPresence.settings.getAll().then((settings) => {
+  activitySettings = { ...activitySettings, ...settings };
+  browsingMemo = { href: '', at: -Infinity, report: null };
+  tick();
+}).catch(() => {});
 ChudPresence.dom.observe('#web-player-app', () => {
   observePlayer();
   tick();
@@ -638,15 +724,6 @@ document.addEventListener('play', tick, true);
 document.addEventListener('pause', tick, true);
 document.addEventListener('loadedmetadata', tick, true);
 document.addEventListener('durationchange', tick, true);
-ChudPresence.settings.onChange(({ settings }) => {
-  activitySettings = { ...activitySettings, ...settings };
-  lastSerialized = null;
-  tick();
-});
-ChudPresence.settings.getAll().then((settings) => {
-  activitySettings = { ...activitySettings, ...settings };
-  tick();
-}).catch(() => {});
 tick();
 ChudPresence.lifecycle.onCleanup(() => {
   observer.disconnect();
